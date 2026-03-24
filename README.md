@@ -22,6 +22,11 @@ It also includes:
 - Snippet bar for one-click command insertion
 - UI Kit commands (hero, badge), form input command, and particle effects
 - Backend JSON validation for API payloads
+- Real AI integration (OpenAI, Gemini, Groq) with local fallback
+- Develop+ mode with left tools, center app canvas, and right AI assistant
+- Existing app upgrade flow from uploaded zip/doc/code files
+- Visual drag-and-place builder with optional background code generation
+- LLM training dataset pair builder and JSONL export
 
 ## Run
 
@@ -107,6 +112,60 @@ object sphere color #f472b6 at 180 130 size 44
 - `input "Email" at 2cm 7cm width 7cm` : render single input field (Forms)
 - `particles on` : apply animated particle overlay (Particles FX)
 
+## Easiest Prompt-Style Lines
+
+These are converted automatically into PromptLang commands:
+
+- `make page red`
+- `make background #f8fafc`
+- `say Welcome to my app`
+- `heading My Portfolio`
+- `subtitle Build and launch faster`
+- `add button Start`
+
+## Develop+ No-Code Flow
+
+1. Click `Develop+`.
+2. Choose build target (`website`, `backend`, `fullstack`, etc.).
+3. Use visual controls (text, box, images, media, links, pages).
+4. Drag elements in preview like a slide editor.
+5. Keep `Write code in background` enabled to auto-generate PromptLang commands.
+
+### Advanced Develop+ Features
+
+- Snap/Grid controls for cleaner placement
+- Undo/Redo history for design operations
+- Templates: Landing, Dashboard, Ecommerce, SaaS
+- Layout studio: align left/center/right/top/middle/bottom
+- Layer order: bring front/send back
+- Duplicate/Delete selected element
+- Keyboard nudging with arrow keys (Shift for faster)
+- Export current page as standalone HTML
+- Asset Studio with 1000+ generated assets across gradients, boxes, shapes, sections, and badges
+- Asset category filter + search + one-click apply to canvas
+- Random theme generator and colorful palette presets
+- Asset gallery pagination for smoother browsing at scale
+- Favorites system for saving and reusing preferred assets
+- Add Asset Pack action to place multiple assets in one click
+- Studio Snapshot export/import for full workspace state restore
+
+### Existing App Upgrade
+
+- Upload `.zip` or documentation/code file.
+- Click `Analyze Upload`.
+- AI (or local fallback) generates modernization PromptLang code.
+
+### Backend Builder
+
+- Select method + route + payload.
+- Optionally attach API key/token note.
+- Endpoint command is auto-generated in PromptLang.
+
+### LLM Training Dataset
+
+- Add instruction/output pairs.
+- Export as `.jsonl` for fine-tuning pipelines.
+
 ## Studio Upgrades
 
 - `Auto Run`: compile preview while typing
@@ -115,3 +174,17 @@ object sphere color #f472b6 at 180 130 size 44
 - `Show Docs`: toggles command docs panel
 - `Preview Size`: switch between desktop, tablet, and mobile preview width
 - `Snippet Bar`: click snippets to insert valid commands instantly
+
+## Real AI Setup
+
+In the AI panel:
+
+1. Select provider (`OpenAI`, `Google Gemini`, or `Groq`).
+2. Enter model (or leave default).
+3. Paste API key.
+4. Enable `Use Real AI`.
+5. Click `Test AI`.
+
+If real AI fails, the app automatically falls back to local built-in AI.
+
+Note: API keys are stored in browser local storage for this prototype.

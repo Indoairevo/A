@@ -32,6 +32,7 @@
         </select>
         <label class="inline-check" for="autoRunToggle"><input id="autoRunToggle" type="checkbox" checked /> Auto Run</label>
         <button id="insertModeBtn" class="btn">Insert Mode Tag</button>
+        <button id="developPlusBtn" class="btn">Develop+</button>
         <button id="formatBtn" class="btn">Format</button>
         <button id="downloadBtn" class="btn">Download</button>
         <button id="runBtn" class="btn primary">Run</button>
@@ -62,10 +63,25 @@
       <div class="panel ai-panel">
         <div class="panel-header">
           <h2>AI Assistant</h2>
-          <span class="badge">Built-in</span>
+          <span id="aiModeBadge" class="badge">Local AI</span>
+        </div>
+        <div class="ai-config">
+          <label for="aiProvider">Provider</label>
+          <select id="aiProvider">
+            <option value="local">Local (Offline)</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="groq">Groq</option>
+          </select>
+          <label for="aiModel">Model</label>
+          <input id="aiModel" type="text" placeholder="gpt-4.1-mini / gemini-2.0-flash / llama-3.3-70b-versatile" />
+          <label for="aiKey">API Key</label>
+          <input id="aiKey" type="password" placeholder="Paste API key (stored in browser)" />
+          <label class="inline-check" for="realAiToggle"><input id="realAiToggle" type="checkbox" /> Use Real AI</label>
+          <button id="testAiBtn" class="btn ghost">Test AI</button>
         </div>
         <div id="aiChat" class="ai-chat" aria-live="polite"></div>
-        <textarea id="aiInput" rows="4" placeholder="Ask: teach text command, create login page, debug line 3... "></textarea>
+        <textarea id="aiInput" rows="4" placeholder="Ask: teach text command, create portfolio site, fix errors, convert my idea to PromptLang... "></textarea>
         <div class="ai-actions">
           <button id="askAiBtn" class="btn">Teach / Explain</button>
           <button id="generateAiBtn" class="btn">Generate Code</button>
@@ -98,10 +114,202 @@
 
       <div class="panel extension-panel">
         <div class="panel-header">
-          <h2>Extensions / Addons</h2>
+          <h2>Develop+ Tools</h2>
           <button id="toggleDocsBtn" class="btn ghost">Show Docs</button>
         </div>
         <div class="extensions">
+          <div class="tool-block">
+            <h3>Build Target</h3>
+            <label for="builderTarget">What are you building?</label>
+            <select id="builderTarget">
+              <option value="website">Website</option>
+              <option value="frontend">Frontend App</option>
+              <option value="backend">Backend</option>
+              <option value="fullstack">Full Stack</option>
+              <option value="game2d">2D Game</option>
+              <option value="game3d">3D Game</option>
+            </select>
+          </div>
+
+          <div class="tool-block">
+            <h3>Develop Existing App</h3>
+            <input id="projectUpload" type="file" accept=".zip,.txt,.md,.doc,.docx,.json,.js,.ts,.html,.css" />
+            <button id="analyzeUploadBtn" class="btn">Analyze Upload</button>
+            <small id="uploadStatus">Upload code zip/doc to generate upgrade plan and code commands.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Visual Builder</h3>
+            <label class="inline-check" for="backgroundCodeToggle"><input id="backgroundCodeToggle" type="checkbox" checked /> Write code in background</label>
+            <label class="inline-check" for="snapGridToggle"><input id="snapGridToggle" type="checkbox" checked /> Snap to grid</label>
+            <label class="inline-check" for="showGridToggle"><input id="showGridToggle" type="checkbox" /> Show grid</label>
+            <input id="visualText" type="text" placeholder="Type text: Hello" />
+            <input id="visualLink" type="text" placeholder="Optional hyperlink URL" />
+            <div class="row2">
+              <input id="visualColor" type="color" value="#111111" />
+              <select id="visualFont">
+                <option value="Space Grotesk, sans-serif">Space Grotesk</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="JetBrains Mono, monospace">JetBrains Mono</option>
+                <option value="Trebuchet MS, sans-serif">Trebuchet</option>
+              </select>
+            </div>
+            <div class="row2">
+              <button id="addTextBtn" class="btn">Add Text</button>
+              <button id="addBoxBtn" class="btn">Add Box</button>
+            </div>
+            <div class="row2">
+              <button id="addImageBtn" class="btn">Add Image</button>
+              <button id="addMediaBtn" class="btn">Add Video/Audio</button>
+            </div>
+            <div class="row2">
+              <button id="undoBtn" class="btn">Undo</button>
+              <button id="redoBtn" class="btn">Redo</button>
+            </div>
+            <small>Tip: click preview to place element, then drag it like PPT.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Templates</h3>
+            <div class="row2">
+              <button id="templateLandingBtn" class="btn">Landing</button>
+              <button id="templateDashboardBtn" class="btn">Dashboard</button>
+            </div>
+            <div class="row2">
+              <button id="templateEcommerceBtn" class="btn">Ecommerce</button>
+              <button id="templateSaasBtn" class="btn">SaaS</button>
+            </div>
+          </div>
+
+          <div class="tool-block">
+            <h3>Layout Studio</h3>
+            <div class="row3">
+              <button id="alignLeftBtn" class="btn mini">L</button>
+              <button id="alignCenterBtn" class="btn mini">C</button>
+              <button id="alignRightBtn" class="btn mini">R</button>
+            </div>
+            <div class="row3">
+              <button id="alignTopBtn" class="btn mini">T</button>
+              <button id="alignMiddleBtn" class="btn mini">M</button>
+              <button id="alignBottomBtn" class="btn mini">B</button>
+            </div>
+            <div class="row2">
+              <button id="bringFrontBtn" class="btn">Front</button>
+              <button id="sendBackBtn" class="btn">Back</button>
+            </div>
+            <div class="row2">
+              <button id="duplicateNodeBtn" class="btn">Duplicate</button>
+              <button id="deleteNodeBtn" class="btn">Delete</button>
+            </div>
+            <button id="exportPageHtmlBtn" class="btn">Export Page HTML</button>
+            <small>Use arrow keys to nudge selected element in Develop+ mode.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Page & Hyperlink</h3>
+            <div class="row2">
+              <input id="newPageName" type="text" placeholder="new page name" />
+              <button id="createPageBtn" class="btn">Create Page</button>
+            </div>
+            <label for="pageSelect">Edit Page</label>
+            <select id="pageSelect"></select>
+            <small>Select a text element in preview, set URL above, and click Add Text to create link.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Backend Builder</h3>
+            <div class="row2">
+              <select id="apiMethod">
+                <option>GET</option>
+                <option>POST</option>
+                <option>PUT</option>
+                <option>DELETE</option>
+              </select>
+              <input id="apiRoute" type="text" placeholder="/users" />
+            </div>
+            <textarea id="apiPayload" rows="3" placeholder='{"ok": true}'></textarea>
+            <input id="apiKeyInput" type="text" placeholder="api key / token (optional)" />
+            <button id="addApiBtn" class="btn">Add API Endpoint</button>
+          </div>
+
+          <div class="tool-block">
+            <h3>Train AI Dataset</h3>
+            <textarea id="trainInstruction" rows="3" placeholder="Instruction example for LLM fine-tuning"></textarea>
+            <textarea id="trainOutput" rows="3" placeholder="Expected output example"></textarea>
+            <div class="row2">
+              <button id="addTrainPairBtn" class="btn">Add Pair</button>
+              <button id="exportTrainBtn" class="btn">Export JSONL</button>
+            </div>
+            <small id="trainCount">0 training pairs</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Tool Library (1000+ style)</h3>
+            <input id="toolSearch" type="text" placeholder="Search tools: animation, navbar, auth..." />
+            <div id="toolLibrary" class="tool-library"></div>
+          </div>
+
+          <div class="tool-block">
+            <h3>Asset Studio (1000+)</h3>
+            <div class="row2">
+              <select id="assetSource">
+                <option value="all">All Sources</option>
+                <option value="generated">Generated</option>
+                <option value="real">Real Packs</option>
+              </select>
+              <small id="assetSourceInfo">Generated + real packs</small>
+            </div>
+            <div class="row2">
+              <select id="assetCategory">
+                <option value="all">All Assets</option>
+                <option value="gradient">Gradients</option>
+                <option value="box">Boxes</option>
+                <option value="shape">Shapes</option>
+                <option value="section">Sections</option>
+                <option value="badge">Badges</option>
+                <option value="icon">Icons</option>
+                <option value="template">Templates</option>
+                <option value="illustration">Illustrations</option>
+              </select>
+              <input id="assetSearch" type="text" placeholder="Search asset..." />
+            </div>
+            <div class="row2">
+              <button id="loadIconsPackBtn" class="btn">Load Icons</button>
+              <button id="loadTemplatePackBtn" class="btn">Load Templates</button>
+            </div>
+            <div class="row2">
+              <button id="loadIllustrationPackBtn" class="btn">Load Illustrations</button>
+              <button id="loadAllPacksBtn" class="btn">Load All Packs</button>
+            </div>
+            <div class="row2">
+              <button id="randomThemeBtn" class="btn">Random Theme</button>
+              <button id="addPalettePageBtn" class="btn">Colorful Page</button>
+            </div>
+            <div class="row2">
+              <label class="inline-check" for="favoritesOnlyToggle"><input id="favoritesOnlyToggle" type="checkbox" /> Favorites only</label>
+              <button id="addAssetPackBtn" class="btn">Add Asset Pack</button>
+            </div>
+            <div class="row2 pagination-row">
+              <button id="assetPrevBtn" class="btn mini">Prev</button>
+              <small id="assetPageInfo">Page 1</small>
+              <button id="assetNextBtn" class="btn mini">Next</button>
+            </div>
+            <small id="assetResultInfo">0 assets</small>
+            <div id="colorfulPresets" class="preset-grid"></div>
+            <div id="assetGallery" class="asset-gallery"></div>
+            <small>Click any asset to add/apply instantly. Use star to favorite, then filter by favorites.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>Studio Snapshot</h3>
+            <div class="row2">
+              <button id="exportSnapshotBtn" class="btn">Export Snapshot</button>
+              <button id="importSnapshotBtn" class="btn">Import Snapshot</button>
+            </div>
+            <input id="importSnapshotInput" type="file" accept=".json" hidden />
+            <small>Save and restore the full studio state: code, pages, settings, and favorites.</small>
+          </div>
+
           <label><input type="checkbox" class="ext-toggle" value="uiKit" checked /> UI Kit</label>
           <label><input type="checkbox" class="ext-toggle" value="forms" checked /> Forms Pack</label>
           <label><input type="checkbox" class="ext-toggle" value="particles" checked /> Particles FX</label>
@@ -129,6 +337,13 @@ form login
 particles on
 chart bar 10,20,40
 animate pulse last duration 2s</pre>
+          <pre># easiest prompt-style lines
+make page #1d3557
+make background #f8fafc
+heading My Portfolio
+subtitle build anything with simple lines
+say this language feels natural
+add button Start</pre>
           <pre>/backend
 api GET /users returns [{"id":1,"name":"Ada"}]</pre>
           <pre>/game2d
@@ -140,6 +355,7 @@ enemy circle color tomato at 240 80</pre>
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
