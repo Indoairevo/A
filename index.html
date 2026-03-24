@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptLang Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-a" aria-hidden="true"></div>
+  <div class="bg-orb orb-b" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <h1>PromptLang Studio</h1>
+        <p>Type ideas like prompts. Build websites, mini-games, animations, and backend mocks.</p>
+      </div>
+
+      <div class="toolbar">
+        <label for="modeSelect">Create:</label>
+        <select id="modeSelect">
+          <option value="website">Website</option>
+          <option value="frontend">Frontend App</option>
+          <option value="backend">Backend API</option>
+          <option value="game2d">2D Game</option>
+          <option value="game3d">3D Game</option>
+          <option value="animation">Animation</option>
+        </select>
+        <button id="insertModeBtn" class="btn">Insert Mode Tag</button>
+        <button id="runBtn" class="btn primary">Run</button>
+      </div>
+    </header>
+
+    <section class="content-grid">
+      <div class="panel editor-panel">
+        <div class="panel-header">
+          <h2>Notepad Editor</h2>
+          <button id="insertSampleBtn" class="btn ghost">Insert Sample</button>
+        </div>
+        <textarea id="codeEditor" spellcheck="false" aria-label="PromptLang editor"></textarea>
+        <div class="helper-row">
+          <small>Tip: start with /website, /backend, /game2d, /game3d, /animation</small>
+        </div>
+      </div>
+
+      <div class="panel ai-panel">
+        <div class="panel-header">
+          <h2>AI Assistant</h2>
+          <span class="badge">Built-in</span>
+        </div>
+        <div id="aiChat" class="ai-chat" aria-live="polite"></div>
+        <textarea id="aiInput" rows="4" placeholder="Ask: teach text command, create login page, debug line 3... "></textarea>
+        <div class="ai-actions">
+          <button id="askAiBtn" class="btn">Teach / Explain</button>
+          <button id="generateAiBtn" class="btn">Generate Code</button>
+          <button id="debugAiBtn" class="btn">Debug Errors</button>
+        </div>
+      </div>
+
+      <div class="panel preview-panel">
+        <div class="panel-header">
+          <h2>Live Preview</h2>
+          <span id="modeBadge" class="badge">website</span>
+        </div>
+        <div id="preview" class="preview"></div>
+      </div>
+
+      <div class="panel error-panel">
+        <div class="panel-header">
+          <h2>Errors & Debug</h2>
+          <button id="clearErrorsBtn" class="btn ghost">Clear</button>
+        </div>
+        <ul id="errorList" class="error-list"></ul>
+      </div>
+
+      <div class="panel extension-panel">
+        <div class="panel-header">
+          <h2>Extensions / Addons</h2>
+        </div>
+        <div class="extensions">
+          <label><input type="checkbox" class="ext-toggle" value="uiKit" checked /> UI Kit</label>
+          <label><input type="checkbox" class="ext-toggle" value="forms" checked /> Forms Pack</label>
+          <label><input type="checkbox" class="ext-toggle" value="particles" checked /> Particles FX</label>
+          <label><input type="checkbox" class="ext-toggle" value="physics" /> Physics Lite</label>
+          <label><input type="checkbox" class="ext-toggle" value="charts" checked /> Charts Mini</label>
+          <label><input type="checkbox" class="ext-toggle" value="apiMock" checked /> API Mocker</label>
+        </div>
+        <p class="ext-note">Use commands like chart bar 10,20,40 or form login if extensions are enabled.</p>
+      </div>
+
+      <div class="panel docs-panel">
+        <div class="panel-header">
+          <h2>Language Quick Reference</h2>
+        </div>
+        <div class="docs">
+          <pre>/website
+page color #e63946
+page background #f1faee
+text "Hello" bold size 42 color #111 at 3cm 2cm
+button "Start" at 3cm 6cm
+form login
+chart bar 10,20,40
+animate pulse last duration 2s</pre>
+          <pre>/backend
+api GET /users returns [{"id":1,"name":"Ada"}]</pre>
+          <pre>/game2d
+scene color #101820
+player square color cyan at 50 120
+enemy circle color tomato at 240 80</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
