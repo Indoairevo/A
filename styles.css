@@ -97,6 +97,14 @@ body {
   display: flex;
   gap: 0.55rem;
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
 }
 
 label {
@@ -171,6 +179,12 @@ textarea {
   font-size: 0.95rem;
 }
 
+.preview-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .editor-panel { grid-row: 1 / 3; }
 .ai-panel { grid-column: 2; grid-row: 1 / 2; }
 .preview-panel { grid-column: 3; grid-row: 1 / 2; }
@@ -179,6 +193,14 @@ textarea {
 .docs-panel {
   grid-column: 2 / 4;
   grid-row: 2 / 3;
+  display: none;
+}
+
+.docs-panel.show {
+  display: grid;
+}
+
+.extensions.hide {
   display: none;
 }
 
@@ -193,10 +215,35 @@ textarea {
   background: #fcfcfd;
 }
 
+.snippet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.snippet-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.72rem;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+}
+
+.snippet-btn:hover {
+  background: #fff3e0;
+}
+
 .helper-row {
   border-top: 1px solid var(--line);
   padding: 0.45rem 0.75rem;
   font-size: 0.8rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
 }
 
 .badge {
@@ -250,9 +297,52 @@ textarea {
   margin: 0.65rem;
   border-radius: 10px;
   border: 1px dashed var(--line);
-  min-height: 260px;
+  min-height: 320px;
   background: white;
   overflow: auto;
+  transition: width 0.2s ease;
+}
+
+.preview.frame-desktop {
+  width: calc(100% - 1.3rem);
+}
+
+.preview.frame-tablet {
+  width: min(840px, calc(100% - 1.3rem));
+}
+
+.preview.frame-mobile {
+  width: min(390px, calc(100% - 1.3rem));
+}
+
+.particle-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.particle-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 123, 0, 0.6);
+  animation: floatUp 4.5s linear infinite;
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
 }
 
 .render-node {

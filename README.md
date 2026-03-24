@@ -1,4 +1,4 @@
-# PromptLang Studio (Prototype)
+# PromptLang Studio (Prototype v3)
 
 A simple Notepad-style web app where users can type a prompt-like language to create:
 
@@ -14,6 +14,14 @@ It also includes:
 - Live preview panel
 - Error/debug panel
 - Extension/addon toggles (forms, charts, particles, physics, api mock)
+- Auto-run while typing
+- Draft autosave in browser local storage
+- Format and download actions
+- Natural text command support
+- Device preview switch (desktop, tablet, mobile)
+- Snippet bar for one-click command insertion
+- UI Kit commands (hero, badge), form input command, and particle effects
+- Backend JSON validation for API payloads
 
 ## Run
 
@@ -38,10 +46,18 @@ Then open: `http://localhost:8080`
 
 ```txt
 /website
+set name "Creator"
 page color #1d3557
 page background #f1faee
+title "$name Portfolio"
 text "Hello" bold size 42 color #e63946 at 2cm 2cm
+hello in bold size 24 color #0f172a at 2cm 3.5cm
 button "Launch" at 2cm 6cm
+card "Fast Build" "Prompt-like coding" at 9cm 4cm
+hero "PromptLang Studio" "One language, many outputs"
+badge "v3" at 2cm 1.2cm
+input "Your email" at 2cm 7cm width 7cm
+particles on
 form login
 chart bar 20,45,70
 ```
@@ -77,3 +93,25 @@ object sphere color #f472b6 at 180 130 size 44
 - This is a prototype language and renderer designed for ease of learning.
 - Users can manually edit generated code in the editor.
 - The built-in AI panel is rule-based and local in this prototype.
+
+## New Commands
+
+- `set key "value"` : create a variable
+- `title "My App"` : set page title
+- `page colour red` : color alias (`colour` supported)
+- `page bg #f1f5f9` : background alias (`bg` supported)
+- `card "Title" "Body" at 8cm 3cm` : render card block
+- `hello in bold size 30 color red at 2cm 3cm` : natural-language text line
+- `hero "Title" "Subtitle"` : render hero block (UI Kit)
+- `badge "Text" at 2cm 1cm` : render pill badge (UI Kit)
+- `input "Email" at 2cm 7cm width 7cm` : render single input field (Forms)
+- `particles on` : apply animated particle overlay (Particles FX)
+
+## Studio Upgrades
+
+- `Auto Run`: compile preview while typing
+- `Format`: trims and normalizes command spacing
+- `Download`: exports current script as `.plang`
+- `Show Docs`: toggles command docs panel
+- `Preview Size`: switch between desktop, tablet, and mobile preview width
+- `Snippet Bar`: click snippets to insert valid commands instantly

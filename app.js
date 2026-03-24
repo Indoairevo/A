@@ -1,28 +1,45 @@
 const modeSelect = document.getElementById("modeSelect");
 const modeBadge = document.getElementById("modeBadge");
+const previewSize = document.getElementById("previewSize");
 const codeEditor = document.getElementById("codeEditor");
+const snippetBar = document.getElementById("snippetBar");
 const preview = document.getElementById("preview");
 const errorList = document.getElementById("errorList");
 const runBtn = document.getElementById("runBtn");
+const formatBtn = document.getElementById("formatBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const autoRunToggle = document.getElementById("autoRunToggle");
 const insertModeBtn = document.getElementById("insertModeBtn");
 const insertSampleBtn = document.getElementById("insertSampleBtn");
+const toggleDocsBtn = document.getElementById("toggleDocsBtn");
 const clearErrorsBtn = document.getElementById("clearErrorsBtn");
+const editorStats = document.getElementById("editorStats");
 const aiChat = document.getElementById("aiChat");
 const aiInput = document.getElementById("aiInput");
 const askAiBtn = document.getElementById("askAiBtn");
 const generateAiBtn = document.getElementById("generateAiBtn");
 const debugAiBtn = document.getElementById("debugAiBtn");
+const docsPanel = document.querySelector(".docs-panel");
+const extensionList = document.querySelector(".extensions");
 
 const CM = 37.8;
 let lastNode = null;
+let variables = {};
+const STORE_KEY = "promptlang-studio-v2";
 
 const SAMPLES = {
   website: `/website
 page color #1d3557
 page background #f1faee
+title "PromptLang Demo"
 text "Hello builder" bold size 42 color #e63946 at 2cm 2cm
 text "Write natural prompts to build UI" size 18 color #222 at 2cm 4cm
 button "Launch" at 2cm 6cm
+hero "PromptLang Studio" "One language, many outputs"
+badge "v3" at 2cm 1.2cm
+card "Fast Build" "Type like a prompt" at 10cm 4cm
+input "Your email" at 2cm 7.2cm width 7cm
+particles on
 form login
 chart bar 20,45,70`,
   frontend: `/frontend
@@ -56,9 +73,103 @@ const HELP = {
     "Page styles: page color #111, page background #f1f5f9",
     "Buttons/images/forms/charts are available as addon commands",
     "Backend: api GET /route returns {...json...}",
-    "2D/3D: player/enemy/object commands build simple scene previews"
+    "2D/3D: player/enemy/object commands build simple scene previews",
+    "Natural line: hello in bold size 30 color red at 2cm 3cm"
   ]
 };
+
+function updateStats() {
+  const text = codeEditor.value;
+  const lines = text.length === 0 ? 0 : text.split("\n").length;
+  const chars = text.length;
+  editorStats.textContent = `${lines} lines | ${chars} chars`;
+}
+
+function maybeAutoRun() {
+  if (autoRunToggle.checked) {
+    runProgram();
+  }
+}
+
+function saveDraft() {
+  const payload = {
+    code: codeEditor.value,
+    mode: modeSelect.value,
+    autoRun: autoRunToggle.checked,
+    docsOpen: docsPanel.classList.contains("show"),
+    previewSize: previewSize.value
+  };
+  localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+}
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) {
+      return false;
+    }
+    const saved = JSON.parse(raw);
+    if (saved.mode) {
+      modeSelect.value = saved.mode;
+    }
+    if (typeof saved.autoRun === "boolean") {
+      autoRunToggle.checked = saved.autoRun;
+    }
+    if (saved.docsOpen) {
+      docsPanel.classList.add("show");
+      extensionList.classList.add("hide");
+      toggleDocsBtn.textContent = "Hide Docs";
+    }
+    if (saved.previewSize && ["desktop", "tablet", "mobile"].includes(saved.previewSize)) {
+      previewSize.value = saved.previewSize;
+      applyPreviewSize();
+    }
+    if (typeof saved.code === "string") {
+      codeEditor.value = saved.code;
+    }
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+function applyVariables(input) {
+  return input.replace(/\$([a-zA-Z_][a-zA-Z0-9_]*)/g, (_, key) => {
+    return Object.prototype.hasOwnProperty.call(variables, key) ? variables[key] : `$${key}`;
+  });
+}
+
+function sanitizeHtml(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function formatProgram(source) {
+  return source
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+    .join("\n");
+}
+
+function downloadProgram() {
+  const mode = detectMode(codeEditor.value.split("\n"));
+  const fileName = `promptlang-${mode}.plang`;
+  const blob = new Blob([codeEditor.value], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function applyPreviewSize() {
+  preview.classList.remove("frame-desktop", "frame-tablet", "frame-mobile");
+  preview.classList.add(`frame-${previewSize.value}`);
+}
 
 function getEnabledExtensions() {
   return Array.from(document.querySelectorAll(".ext-toggle"))
@@ -76,6 +187,8 @@ function pushAi(role, message) {
 
 function setEditorSample(mode = modeSelect.value) {
   codeEditor.value = SAMPLES[mode] || SAMPLES.website;
+  updateStats();
+  saveDraft();
   runProgram();
 }
 
@@ -85,6 +198,8 @@ function insertModeTag() {
   if (!codeEditor.value.includes(tag)) {
     codeEditor.value = `${tag}\n${codeEditor.value}`.trim();
   }
+  updateStats();
+  saveDraft();
   runProgram();
 }
 
@@ -110,6 +225,9 @@ function clearPreview() {
   preview.style.background = "white";
   preview.style.color = "#111";
   preview.style.position = "relative";
+  preview.style.padding = "0";
+  preview.style.fontFamily = "inherit";
+  applyPreviewSize();
 }
 
 function putNode(node, xCm, yCm) {
@@ -144,7 +262,9 @@ function parseTextCommand(line, lineNo, errors) {
     return;
   }
 
-  const [, content, rest] = textMatch;
+  const [, rawContent, rawRest] = textMatch;
+  const content = applyVariables(rawContent);
+  const rest = applyVariables(rawRest);
   const node = document.createElement("div");
   node.textContent = content;
 
@@ -165,6 +285,137 @@ function parseTextCommand(line, lineNo, errors) {
   const x = xMatch ? Number(xMatch[1]) : 1.2;
   const y = xMatch ? Number(xMatch[2]) : 1.2;
   putNode(node, x, y);
+}
+
+function parseNaturalTextCommand(line) {
+  const m = line.match(/^(.+?)\s+in\s+bold(?:\s+size\s+(\d+))?(?:\s+color\s+([^\s]+))?(?:\s+at\s+(-?\d+(?:\.\d+)?)cm\s+(-?\d+(?:\.\d+)?)cm)?$/i);
+  if (!m) {
+    return null;
+  }
+  return {
+    text: applyVariables(m[1].trim()),
+    size: m[2] ? Number(m[2]) : 34,
+    color: m[3] || "#111",
+    x: m[4] ? Number(m[4]) : 1.2,
+    y: m[5] ? Number(m[5]) : 1.2
+  };
+}
+
+function parseSetCommand(line) {
+  const kv = line.match(/^set\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+"([^"]*)"$/i);
+  if (!kv) {
+    return false;
+  }
+  variables[kv[1]] = kv[2];
+  return true;
+}
+
+function parseCardCommand(line, lineNo, errors) {
+  const match = line.match(/^card\s+"([^"]+)"\s+"([^"]+)"(.*)$/i);
+  if (!match) {
+    addError(lineNo, "Invalid card syntax. Use: card \"Title\" \"Text\" at 8cm 3cm", errors);
+    return;
+  }
+  const [, title, text, rest] = match;
+  const xMatch = rest.match(/at\s+(-?\d+(?:\.\d+)?)cm\s+(-?\d+(?:\.\d+)?)cm/i);
+  const x = xMatch ? Number(xMatch[1]) : 8;
+  const y = xMatch ? Number(xMatch[2]) : 3;
+
+  const card = document.createElement("div");
+  card.className = "render-node";
+  card.style.left = `${x * CM}px`;
+  card.style.top = `${y * CM}px`;
+  card.style.width = `${5.5 * CM}px`;
+  card.style.padding = "12px";
+  card.style.border = "1px solid rgba(0,0,0,0.16)";
+  card.style.borderRadius = "12px";
+  card.style.background = "rgba(255,255,255,0.92)";
+  card.innerHTML = `<strong>${sanitizeHtml(applyVariables(title))}</strong><p style="margin:8px 0 0; font-size:13px; line-height:1.3;">${sanitizeHtml(applyVariables(text))}</p>`;
+  preview.appendChild(card);
+  lastNode = card;
+}
+
+function parseHeroCommand(line, lineNo, errors, exts) {
+  if (!exts.includes("uiKit")) {
+    addError(lineNo, "UI Kit extension is disabled for hero command.", errors);
+    return;
+  }
+  const match = line.match(/^hero\s+"([^"]+)"\s+"([^"]+)"$/i);
+  if (!match) {
+    addError(lineNo, "Invalid hero syntax. Use: hero \"Title\" \"Subtitle\"", errors);
+    return;
+  }
+  const [, title, subtitle] = match;
+  const hero = document.createElement("div");
+  hero.className = "render-node";
+  hero.style.left = `${2 * CM}px`;
+  hero.style.top = `${1.7 * CM}px`;
+  hero.style.width = `${8.8 * CM}px`;
+  hero.innerHTML = `<h1 style="margin:0; font-size:42px; line-height:1.05;">${sanitizeHtml(applyVariables(title))}</h1><p style="margin:8px 0 0; opacity:0.82;">${sanitizeHtml(applyVariables(subtitle))}</p>`;
+  preview.appendChild(hero);
+  lastNode = hero;
+}
+
+function parseBadgeCommand(line, lineNo, errors, exts) {
+  if (!exts.includes("uiKit")) {
+    addError(lineNo, "UI Kit extension is disabled for badge command.", errors);
+    return;
+  }
+  const match = line.match(/^badge\s+"([^"]+)"(.*)$/i);
+  if (!match) {
+    addError(lineNo, "Invalid badge syntax. Use: badge \"new\" at 2cm 1cm", errors);
+    return;
+  }
+  const [, text, rest] = match;
+  const xMatch = rest.match(/at\s+(-?\d+(?:\.\d+)?)cm\s+(-?\d+(?:\.\d+)?)cm/i);
+  const x = xMatch ? Number(xMatch[1]) : 1.5;
+  const y = xMatch ? Number(xMatch[2]) : 1.2;
+  const node = document.createElement("span");
+  node.textContent = applyVariables(text);
+  node.style.display = "inline-block";
+  node.style.padding = "4px 10px";
+  node.style.borderRadius = "999px";
+  node.style.fontWeight = "700";
+  node.style.background = "#ffd8ad";
+  putNode(node, x, y);
+}
+
+function parseInputCommand(line, lineNo, errors, exts) {
+  if (!exts.includes("forms")) {
+    addError(lineNo, "Forms Pack extension is disabled for input command.", errors);
+    return;
+  }
+  const match = line.match(/^input\s+"([^"]+)"(.*)$/i);
+  if (!match) {
+    addError(lineNo, "Invalid input syntax. Use: input \"Email\" at 2cm 7cm width 7cm", errors);
+    return;
+  }
+  const [, placeholder, rest] = match;
+  const xMatch = rest.match(/at\s+(-?\d+(?:\.\d+)?)cm\s+(-?\d+(?:\.\d+)?)cm/i);
+  const widthMatch = rest.match(/width\s+(\d+(?:\.\d+)?)cm/i);
+  const node = document.createElement("input");
+  node.placeholder = applyVariables(placeholder);
+  node.style.width = `${(widthMatch ? Number(widthMatch[1]) : 5.8) * CM}px`;
+  node.style.padding = "9px 10px";
+  node.style.border = "1px solid rgba(0,0,0,0.2)";
+  node.style.borderRadius = "8px";
+  const x = xMatch ? Number(xMatch[1]) : 1.5;
+  const y = xMatch ? Number(xMatch[2]) : 7;
+  putNode(node, x, y);
+}
+
+function applyParticlesOverlay() {
+  const wrap = document.createElement("div");
+  wrap.className = "particle-wrap";
+  for (let i = 0; i < 26; i += 1) {
+    const dot = document.createElement("span");
+    dot.className = "particle-dot";
+    dot.style.left = `${Math.random() * 100}%`;
+    dot.style.animationDelay = `${Math.random() * 4}s`;
+    dot.style.animationDuration = `${3.4 + Math.random() * 3}s`;
+    wrap.appendChild(dot);
+  }
+  preview.appendChild(wrap);
 }
 
 function parseButtonCommand(line, lineNo, errors) {
@@ -215,21 +466,35 @@ function parseImageCommand(line, lineNo, errors) {
 }
 
 function parseWebsiteFrontend(lines, errors, exts) {
+  let shouldApplyParticles = false;
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
-    const line = raw.trim();
+    const line = applyVariables(raw.trim());
     if (!line || line.startsWith("/") || line.startsWith("#")) {
       return;
     }
 
-    if (/^page\s+color\s+/i.test(line)) {
-      const color = line.replace(/^page\s+color\s+/i, "").trim();
+    if (/^set\s+/i.test(line)) {
+      if (!parseSetCommand(line)) {
+        addError(lineNo, "Use: set name \"value\"", errors);
+      }
+      return;
+    }
+
+    if (/^(title\s+|page\s+title\s+)/i.test(line)) {
+      const title = line.replace(/^(title\s+|page\s+title\s+)/i, "").trim().replace(/^"|"$/g, "");
+      document.title = applyVariables(title) || "PromptLang Studio";
+      return;
+    }
+
+    if (/^page\s+(color|colour)\s+/i.test(line)) {
+      const color = line.replace(/^page\s+(color|colour)\s+/i, "").trim();
       preview.style.color = color;
       return;
     }
 
-    if (/^page\s+background\s+/i.test(line)) {
-      const bg = line.replace(/^page\s+background\s+/i, "").trim();
+    if (/^page\s+(background|bg)\s+/i.test(line)) {
+      const bg = line.replace(/^page\s+(background|bg)\s+/i, "").trim();
       preview.style.background = bg;
       return;
     }
@@ -246,6 +511,35 @@ function parseWebsiteFrontend(lines, errors, exts) {
 
     if (/^image\s+/i.test(line)) {
       parseImageCommand(line, lineNo, errors);
+      return;
+    }
+
+    if (/^card\s+/i.test(line)) {
+      parseCardCommand(line, lineNo, errors);
+      return;
+    }
+
+    if (/^hero\s+/i.test(line)) {
+      parseHeroCommand(line, lineNo, errors, exts);
+      return;
+    }
+
+    if (/^badge\s+/i.test(line)) {
+      parseBadgeCommand(line, lineNo, errors, exts);
+      return;
+    }
+
+    if (/^input\s+/i.test(line)) {
+      parseInputCommand(line, lineNo, errors, exts);
+      return;
+    }
+
+    if (/^particles\s+on$/i.test(line)) {
+      if (!exts.includes("particles")) {
+        addError(lineNo, "Particles FX extension is disabled.", errors);
+        return;
+      }
+      shouldApplyParticles = true;
       return;
     }
 
@@ -312,8 +606,23 @@ function parseWebsiteFrontend(lines, errors, exts) {
       return;
     }
 
+    const natural = parseNaturalTextCommand(line);
+    if (natural) {
+      const node = document.createElement("div");
+      node.textContent = natural.text;
+      node.style.fontWeight = "700";
+      node.style.fontSize = `${natural.size}px`;
+      node.style.color = natural.color;
+      putNode(node, natural.x, natural.y);
+      return;
+    }
+
     addError(lineNo, `Unknown command: ${line}`, errors);
   });
+
+  if (shouldApplyParticles) {
+    applyParticlesOverlay();
+  }
 }
 
 function parseBackend(lines, errors, exts) {
@@ -325,7 +634,7 @@ function parseBackend(lines, errors, exts) {
 
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
-    const line = raw.trim();
+    const line = applyVariables(raw.trim());
     if (!line || line.startsWith("/") || line.startsWith("#")) {
       return;
     }
@@ -342,10 +651,24 @@ function parseBackend(lines, errors, exts) {
     }
 
     const [, method, route, payload] = apiMatch;
+    const body = payload.trim();
+    if ((body.startsWith("{") || body.startsWith("[")) && !isValidJson(body)) {
+      addError(lineNo, "Backend returns payload is not valid JSON.", errors);
+      return;
+    }
     const item = document.createElement("pre");
     item.textContent = `${method.toUpperCase()} ${route}\n=> ${payload}`;
     preview.appendChild(item);
   });
+}
+
+function isValidJson(raw) {
+  try {
+    JSON.parse(raw);
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
 
 function parse2D(lines, errors) {
@@ -359,7 +682,7 @@ function parse2D(lines, errors) {
 
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
-    const line = raw.trim();
+    const line = applyVariables(raw.trim());
     if (!line || line.startsWith("/") || line.startsWith("#")) {
       return;
     }
@@ -414,7 +737,7 @@ function parse3D(lines, errors) {
 
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
-    const line = raw.trim();
+    const line = applyVariables(raw.trim());
     if (!line || line.startsWith("/") || line.startsWith("#")) {
       return;
     }
@@ -475,6 +798,7 @@ function runProgram() {
   const lines = code.split("\n");
   const errors = [];
   lastNode = null;
+  variables = {};
 
   const mode = detectMode(lines);
   modeBadge.textContent = mode;
@@ -502,6 +826,8 @@ function runProgram() {
   }
 
   renderErrors(errors);
+  updateStats();
+  saveDraft();
 }
 
 function teachResponse(input) {
@@ -510,10 +836,10 @@ function teachResponse(input) {
     return HELP.intro;
   }
   if (q.includes("text") || q.includes("bold")) {
-    return "Use: text \"Hello\" bold size 40 color #222 at 2cm 3cm. at expects X and Y in cm.";
+    return "Use: text \"Hello\" bold size 40 color #222 at 2cm 3cm. You can also write: hello in bold size 40 color red at 2cm 3cm";
   }
   if (q.includes("backend") || q.includes("api")) {
-    return "Backend format: api GET /users returns [{\"id\":1}] and enable API Mocker extension.";
+    return "Backend format: api GET /users returns [{\"id\":1}] and enable API Mocker extension. JSON payloads are now validated.";
   }
   if (q.includes("2d") || q.includes("game")) {
     return "2D game: player square color cyan at 50 100 and enemy circle color red at 200 90.";
@@ -523,6 +849,12 @@ function teachResponse(input) {
   }
   if (q.includes("learn") || q.includes("teach") || q.includes("start")) {
     return HELP.rules.join("\n");
+  }
+  if (q.includes("variable") || q.includes("set")) {
+    return "Create variables: set title \"My App\" then use text \"$title\" bold at 2cm 2cm.";
+  }
+  if (q.includes("hero") || q.includes("badge") || q.includes("input")) {
+    return "Use UI commands: hero \"Title\" \"Subtitle\", badge \"new\" at 2cm 1cm, input \"Email\" at 2cm 7cm width 7cm.";
   }
   return "Try asking: teach text command, create login page, debug my code, or explain backend syntax.";
 }
@@ -543,6 +875,10 @@ function generateFromPrompt(prompt) {
 
   if (q.includes("animation")) {
     return `/animation\npage background #fef3c7\ntext "Loading" bold size 46 color #78350f at 3cm 3cm\nanimate pulse last duration 1.1s`;
+  }
+
+  if (q.includes("portfolio") || q.includes("landing")) {
+    return `/website\nset name "Creator"\npage background #f8fafc\npage colour #0f172a\ntitle "$name Portfolio"\nhero "Hi, I am $name" "I build games and websites"\nbadge "v3" at 2cm 1.2cm\nbutton "View Work" at 2cm 6cm\ninput "Your email" at 2cm 7cm width 7cm\ncard "Fast" "Prompt-style coding" at 10cm 3.5cm\ncard "Flexible" "Frontend, backend, games" at 10cm 7.2cm\nparticles on`;
   }
 
   return `/website\npage background #f1faee\npage color #1d3557\ntext "${prompt || "My New Website"}" bold size 42 color #e63946 at 2cm 2cm\nbutton "Get Started" at 2cm 5cm\nform login\nchart bar 12,18,33`;
@@ -574,19 +910,55 @@ function buildDebugAdvice() {
 }
 
 runBtn.addEventListener("click", runProgram);
+formatBtn.addEventListener("click", () => {
+  codeEditor.value = formatProgram(codeEditor.value);
+  updateStats();
+  saveDraft();
+  maybeAutoRun();
+});
+downloadBtn.addEventListener("click", downloadProgram);
+previewSize.addEventListener("change", () => {
+  applyPreviewSize();
+  saveDraft();
+});
 modeSelect.addEventListener("change", () => {
   modeBadge.textContent = modeSelect.value;
+  saveDraft();
   if (!codeEditor.value.trim()) {
     setEditorSample(modeSelect.value);
   }
 });
 insertModeBtn.addEventListener("click", insertModeTag);
 insertSampleBtn.addEventListener("click", () => setEditorSample(modeSelect.value));
+autoRunToggle.addEventListener("change", () => {
+  saveDraft();
+  maybeAutoRun();
+});
+toggleDocsBtn.addEventListener("click", () => {
+  docsPanel.classList.toggle("show");
+  extensionList.classList.toggle("hide");
+  toggleDocsBtn.textContent = docsPanel.classList.contains("show") ? "Hide Docs" : "Show Docs";
+  saveDraft();
+});
 clearErrorsBtn.addEventListener("click", () => {
   errorList.innerHTML = "";
 });
 document.querySelectorAll(".ext-toggle").forEach((el) => {
   el.addEventListener("change", runProgram);
+});
+
+snippetBar.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.classList.contains("snippet-btn")) {
+    return;
+  }
+  const snippet = target.dataset.snippet || "";
+  const sep = codeEditor.value.endsWith("\n") || codeEditor.value.length === 0 ? "" : "\n";
+  codeEditor.value = `${codeEditor.value}${sep}${snippet}`;
+  updateStats();
+  saveDraft();
+  maybeAutoRun();
+  codeEditor.focus();
 });
 
 askAiBtn.addEventListener("click", () => {
@@ -615,5 +987,25 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-setEditorSample("website");
+aiInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    askAiBtn.click();
+  }
+});
+
+codeEditor.addEventListener("input", () => {
+  updateStats();
+  saveDraft();
+  maybeAutoRun();
+});
+
+if (!loadDraft()) {
+  setEditorSample("website");
+} else {
+  runProgram();
+}
+
+updateStats();
+applyPreviewSize();
 pushAi("bot", HELP.intro);

@@ -30,7 +30,10 @@
           <option value="game3d">3D Game</option>
           <option value="animation">Animation</option>
         </select>
+        <label class="inline-check" for="autoRunToggle"><input id="autoRunToggle" type="checkbox" checked /> Auto Run</label>
         <button id="insertModeBtn" class="btn">Insert Mode Tag</button>
+        <button id="formatBtn" class="btn">Format</button>
+        <button id="downloadBtn" class="btn">Download</button>
         <button id="runBtn" class="btn primary">Run</button>
       </div>
     </header>
@@ -42,8 +45,17 @@
           <button id="insertSampleBtn" class="btn ghost">Insert Sample</button>
         </div>
         <textarea id="codeEditor" spellcheck="false" aria-label="PromptLang editor"></textarea>
+        <div id="snippetBar" class="snippet-bar">
+          <button class="snippet-btn" data-snippet='hero "Build Fast" "Prompt to product"'>hero</button>
+          <button class="snippet-btn" data-snippet='badge "new" at 2cm 1.2cm'>badge</button>
+          <button class="snippet-btn" data-snippet='input "Email" at 2cm 7cm width 7cm'>input</button>
+          <button class="snippet-btn" data-snippet='card "Feature" "Easy language" at 9cm 4cm'>card</button>
+          <button class="snippet-btn" data-snippet='chart bar 12,28,35'>chart</button>
+          <button class="snippet-btn" data-snippet='particles on'>particles</button>
+        </div>
         <div class="helper-row">
           <small>Tip: start with /website, /backend, /game2d, /game3d, /animation</small>
+          <small id="editorStats">0 lines | 0 chars</small>
         </div>
       </div>
 
@@ -64,7 +76,14 @@
       <div class="panel preview-panel">
         <div class="panel-header">
           <h2>Live Preview</h2>
-          <span id="modeBadge" class="badge">website</span>
+          <div class="preview-head-controls">
+            <select id="previewSize" aria-label="Preview size">
+              <option value="desktop">Desktop</option>
+              <option value="tablet">Tablet</option>
+              <option value="mobile">Mobile</option>
+            </select>
+            <span id="modeBadge" class="badge">website</span>
+          </div>
         </div>
         <div id="preview" class="preview"></div>
       </div>
@@ -80,6 +99,7 @@
       <div class="panel extension-panel">
         <div class="panel-header">
           <h2>Extensions / Addons</h2>
+          <button id="toggleDocsBtn" class="btn ghost">Show Docs</button>
         </div>
         <div class="extensions">
           <label><input type="checkbox" class="ext-toggle" value="uiKit" checked /> UI Kit</label>
@@ -101,8 +121,12 @@
 page color #e63946
 page background #f1faee
 text "Hello" bold size 42 color #111 at 3cm 2cm
+hero "Launch Faster" "Prompt-like web building"
+badge "v3" at 2cm 1.1cm
 button "Start" at 3cm 6cm
+input "Email" at 3cm 7cm width 7cm
 form login
+particles on
 chart bar 10,20,40
 animate pulse last duration 2s</pre>
           <pre>/backend
