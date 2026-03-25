@@ -624,6 +624,44 @@ function applyAsset(asset) {
     return;
   }
 
+  if (asset.category === "icon") {
+    const icon = document.createElement("img");
+    icon.src = asset.imageUrl || "https://placehold.co/96x96/png";
+    icon.alt = asset.name;
+    icon.style.width = "72px";
+    icon.style.height = "72px";
+    icon.style.objectFit = "contain";
+    icon.style.borderRadius = "12px";
+    placeNode(icon, placeCursor.x * CM, placeCursor.y * CM);
+    appendCommandForCurrentPage(`image "${icon.src}" at ${cmFromPx(parseFloat(icon.style.left))}cm ${cmFromPx(parseFloat(icon.style.top))}cm size 2cm 2cm`);
+    return;
+  }
+
+  if (asset.category === "illustration") {
+    const img = document.createElement("img");
+    img.src = asset.imageUrl || "https://placehold.co/480x280/png";
+    img.alt = asset.name;
+    img.style.width = "220px";
+    img.style.height = "128px";
+    img.style.objectFit = "cover";
+    img.style.borderRadius = "12px";
+    placeNode(img, placeCursor.x * CM, placeCursor.y * CM);
+    appendCommandForCurrentPage(`image "${img.src}" at ${cmFromPx(parseFloat(img.style.left))}cm ${cmFromPx(parseFloat(img.style.top))}cm size 6cm 3.6cm`);
+    return;
+  }
+
+  if (asset.category === "template") {
+    const lines = asset.templateCode || "hero \"Template\" \"Generated\"";
+    ensurePageSection(currentPage);
+    const sep = codeEditor.value.endsWith("\n") || codeEditor.value.length === 0 ? "" : "\n";
+    codeEditor.value = `${codeEditor.value}${sep}${lines}`;
+    updateStats();
+    saveDraft();
+    maybeAutoRun();
+    pushHistoryState();
+    return;
+  }
+
   const badge = document.createElement("span");
   badge.textContent = asset.name;
   badge.style.display = "inline-block";
@@ -641,9 +679,13 @@ function getFilteredAssets() {
   }
   const q = assetSearch.value.trim().toLowerCase();
   const cat = assetCategory.value;
+  const src = assetSource?.value || "all";
   const favOnly = Boolean(favoritesOnlyToggle?.checked);
   return assetsCatalog.filter((asset) => {
     if (cat !== "all" && asset.category !== cat) {
+      return false;
+    }
+    if (src !== "all" && (asset.source || "generated") !== src) {
       return false;
     }
     if (favOnly && !favoriteAssets.has(asset.id)) {
@@ -722,7 +764,12 @@ function renderAssetGallery() {
   onPage.forEach((asset) => {
     const card = document.createElement("button");
     card.className = "asset-card";
+    card.draggable = true;
     card.innerHTML = `<div class="asset-card-head"><strong>${asset.name}</strong><span class="asset-fav ${favoriteAssets.has(asset.id) ? "active" : ""}" title="favorite">★</span></div><div class="asset-preview" style="background:${asset.preview}"></div><div>${asset.category}</div>`;
+    card.addEventListener("dragstart", (event) => {
+      event.dataTransfer?.setData("text/asset-id", asset.id);
+      event.dataTransfer?.setData("text/plain", asset.id);
+    });
     const favBtn = card.querySelector(".asset-fav");
     if (favBtn) {
       favBtn.addEventListener("click", (event) => {
@@ -734,6 +781,10 @@ function renderAssetGallery() {
     card.addEventListener("click", () => applyAsset(asset));
     assetGallery.appendChild(card);
   });
+}
+
+function findAssetById(id) {
+  return assetsCatalog.find((asset) => asset.id === id) || null;
 }
 
 function rebindPreviewNodes() {
