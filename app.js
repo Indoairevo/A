@@ -8,6 +8,10 @@ const errorList = document.getElementById("errorList");
 const runBtn = document.getElementById("runBtn");
 const formatBtn = document.getElementById("formatBtn");
 const downloadBtn = document.getElementById("downloadBtn");
+const exportZipBtn = document.getElementById("exportZipBtn");
+const importFilesBtn = document.getElementById("importFilesBtn");
+const sharePreviewBtn = document.getElementById("sharePreviewBtn");
+const importFilesInput = document.getElementById("importFilesInput");
 const developPlusBtn = document.getElementById("developPlusBtn");
 const autoRunToggle = document.getElementById("autoRunToggle");
 const insertModeBtn = document.getElementById("insertModeBtn");
@@ -83,6 +87,10 @@ const loadIconsPackBtn = document.getElementById("loadIconsPackBtn");
 const loadTemplatePackBtn = document.getElementById("loadTemplatePackBtn");
 const loadIllustrationPackBtn = document.getElementById("loadIllustrationPackBtn");
 const loadAllPacksBtn = document.getElementById("loadAllPacksBtn");
+const internetAssetUrl = document.getElementById("internetAssetUrl");
+const addInternetAssetBtn = document.getElementById("addInternetAssetBtn");
+const customAssetPrompt = document.getElementById("customAssetPrompt");
+const generateCustomAssetBtn = document.getElementById("generateCustomAssetBtn");
 const randomThemeBtn = document.getElementById("randomThemeBtn");
 const addPalettePageBtn = document.getElementById("addPalettePageBtn");
 const colorfulPresets = document.getElementById("colorfulPresets");
@@ -96,6 +104,21 @@ const assetResultInfo = document.getElementById("assetResultInfo");
 const exportSnapshotBtn = document.getElementById("exportSnapshotBtn");
 const importSnapshotBtn = document.getElementById("importSnapshotBtn");
 const importSnapshotInput = document.getElementById("importSnapshotInput");
+const orchestratorGoal = document.getElementById("orchestratorGoal");
+const orchestratorAgents = document.getElementById("orchestratorAgents");
+const orchestratorIterations = document.getElementById("orchestratorIterations");
+const orchestratorLoopToggle = document.getElementById("orchestratorLoopToggle");
+const orchestratorAutoTestToggle = document.getElementById("orchestratorAutoTestToggle");
+const orchestratorSwarmToggle = document.getElementById("orchestratorSwarmToggle");
+const cloudGpuToggle = document.getElementById("cloudGpuToggle");
+const cloudGpuEndpoint = document.getElementById("cloudGpuEndpoint");
+const cloudGpuToken = document.getElementById("cloudGpuToken");
+const startOrchestratorBtn = document.getElementById("startOrchestratorBtn");
+const stopOrchestratorBtn = document.getElementById("stopOrchestratorBtn");
+const liveChangeInput = document.getElementById("liveChangeInput");
+const submitLiveChangeBtn = document.getElementById("submitLiveChangeBtn");
+const orchestratorStatus = document.getElementById("orchestratorStatus");
+const orchestratorLog = document.getElementById("orchestratorLog");
 
 const CM = 37.8;
 let lastNode = null;
@@ -123,11 +146,23 @@ let loadedRealPacks = {
   template: false,
   illustration: false
 };
+let customAssets = [];
+let orchestratorRunning = false;
+let orchestratorQueue = [];
+let orchestratorTaskCounter = 1;
+let aiSharedMemory = [];
+const AI_MEMORY_LIMIT = 48;
+const SWARM_PROVIDER_ORDER = ["openai", "xai", "gemini", "claude", "deepseek", "groq"];
+let transpileCache = null;
+let activeGameControllerCleanup = null;
 
 const AI_DEFAULT_MODELS = {
   openai: "gpt-4.1-mini",
   gemini: "gemini-2.0-flash",
-  groq: "llama-3.3-70b-versatile"
+  groq: "llama-3.3-70b-versatile",
+  xai: "grok-2-latest",
+  claude: "claude-3-5-sonnet-latest",
+  deepseek: "deepseek-chat"
 };
 
 const SAMPLES = {
@@ -177,7 +212,9 @@ const HELP = {
     "Buttons/images/forms/charts are available as addon commands",
     "Backend: api GET /route returns {...json...}",
     "2D/3D: player/enemy/object commands build simple scene previews",
-    "Natural line: hello in bold size 30 color red at 2cm 3cm"
+    "Natural line: hello in bold size 30 color red at 2cm 3cm",
+    "Advanced animation: animate shake|spin|float|neon last duration 1.2s",
+    "Game FX: physics gravity 9.8, camera shake intensity 6, object move right speed 5"
   ]
 };
 
@@ -215,7 +252,18 @@ function saveDraft() {
     favoriteAssets: Array.from(favoriteAssets),
     favoritesOnly: Boolean(favoritesOnlyToggle?.checked),
     assetSource: assetSource?.value || "all",
-    loadedRealPacks
+    loadedRealPacks,
+    customAssets,
+    orchestratorGoal: orchestratorGoal?.value || "",
+    orchestratorAgents: orchestratorAgents?.value || "8",
+    orchestratorIterations: orchestratorIterations?.value || "2",
+    orchestratorLoop: Boolean(orchestratorLoopToggle?.checked),
+    orchestratorAutoTest: Boolean(orchestratorAutoTestToggle?.checked),
+    orchestratorSwarm: Boolean(orchestratorSwarmToggle?.checked),
+    aiSharedMemory,
+    cloudGpuEnabled: Boolean(cloudGpuToggle?.checked),
+    cloudGpuEndpoint: cloudGpuEndpoint?.value || "",
+    cloudGpuToken: cloudGpuToken?.value || ""
   };
   localStorage.setItem(STORE_KEY, JSON.stringify(payload));
 }
@@ -225,11 +273,15 @@ function updateAiBadge() {
     aiModeBadge.textContent = "Local AI";
     return;
   }
+  if (aiProvider.value === "swarm") {
+    aiModeBadge.textContent = "Real AI: Swarm";
+    return;
+  }
   aiModeBadge.textContent = `Real AI: ${aiProvider.value}`;
 }
 
 function ensureModelDefault() {
-  if (aiProvider.value === "local") {
+  if (aiProvider.value === "local" || aiProvider.value === "swarm") {
     return;
   }
   if (!aiModel.value.trim() && AI_DEFAULT_MODELS[aiProvider.value]) {
@@ -301,6 +353,39 @@ function loadDraft() {
         illustration: Boolean(saved.loadedRealPacks.illustration)
       };
     }
+    if (Array.isArray(saved.customAssets)) {
+      customAssets = saved.customAssets;
+    }
+    if (typeof saved.orchestratorGoal === "string" && orchestratorGoal) {
+      orchestratorGoal.value = saved.orchestratorGoal;
+    }
+    if (typeof saved.orchestratorAgents === "string" && orchestratorAgents) {
+      orchestratorAgents.value = saved.orchestratorAgents;
+    }
+    if (typeof saved.orchestratorIterations === "string" && orchestratorIterations) {
+      orchestratorIterations.value = saved.orchestratorIterations;
+    }
+    if (typeof saved.orchestratorLoop === "boolean" && orchestratorLoopToggle) {
+      orchestratorLoopToggle.checked = saved.orchestratorLoop;
+    }
+    if (typeof saved.orchestratorAutoTest === "boolean" && orchestratorAutoTestToggle) {
+      orchestratorAutoTestToggle.checked = saved.orchestratorAutoTest;
+    }
+    if (typeof saved.orchestratorSwarm === "boolean" && orchestratorSwarmToggle) {
+      orchestratorSwarmToggle.checked = saved.orchestratorSwarm;
+    }
+    if (Array.isArray(saved.aiSharedMemory)) {
+      aiSharedMemory = saved.aiSharedMemory.slice(-AI_MEMORY_LIMIT);
+    }
+    if (typeof saved.cloudGpuEnabled === "boolean" && cloudGpuToggle) {
+      cloudGpuToggle.checked = saved.cloudGpuEnabled;
+    }
+    if (typeof saved.cloudGpuEndpoint === "string" && cloudGpuEndpoint) {
+      cloudGpuEndpoint.value = saved.cloudGpuEndpoint;
+    }
+    if (typeof saved.cloudGpuToken === "string" && cloudGpuToken) {
+      cloudGpuToken.value = saved.cloudGpuToken;
+    }
     if (Array.isArray(saved.pageList) && saved.pageList.length > 0) {
       pages = saved.pageList;
     }
@@ -352,6 +437,237 @@ function downloadProgram() {
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function escapeForString(raw) {
+  return String(raw).replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+}
+
+function parsePromptToStructure(source) {
+  const lines = source.split("\n").map((l) => l.trim()).filter(Boolean);
+  const structure = {
+    mode: detectMode(lines),
+    title: "PromptLang App",
+    texts: [],
+    buttons: [],
+    apis: [],
+    rawLines: lines
+  };
+
+  lines.forEach((line) => {
+    if (/^(title\s+|page\s+title\s+)/i.test(line)) {
+      structure.title = line.replace(/^(title\s+|page\s+title\s+)/i, "").replace(/^"|"$/g, "").trim() || structure.title;
+      return;
+    }
+    const t = line.match(/^text\s+"([^"]+)"/i);
+    if (t) {
+      structure.texts.push(t[1]);
+      return;
+    }
+    const b = line.match(/^button\s+"([^"]+)"/i);
+    if (b) {
+      structure.buttons.push(b[1]);
+      return;
+    }
+    const api = line.match(/^api\s+(GET|POST|PUT|DELETE)\s+(\S+)\s+returns\s+(.+)$/i);
+    if (api) {
+      structure.apis.push({ method: api[1].toUpperCase(), route: api[2], payload: api[3] });
+    }
+  });
+
+  return structure;
+}
+
+function buildHtmlBundle(structure) {
+  const mainText = structure.texts[0] || "Generated from PromptLang";
+  const buttons = structure.buttons.length > 0
+    ? structure.buttons.map((b) => `<button>${sanitizeHtml(b)}</button>`).join("\n      ")
+    : "<button>Start</button>";
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${sanitizeHtml(structure.title)}</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <h1>${sanitizeHtml(structure.title)}</h1>
+    <p>${sanitizeHtml(mainText)}</p>
+    <section class="actions">
+      ${buttons}
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>`;
+
+  const css = `body { font-family: sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+.app { max-width: 900px; margin: 40px auto; padding: 24px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+button { margin-right: 8px; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #0ea5e9; color: #fff; }
+`;
+
+  const js = `console.log("PromptLang generated app loaded");\n`;
+  return { html, css, js };
+}
+
+function buildPromptRuntimeFiles(source) {
+  const runtimeJs = `
+function runPromptLang(source) {
+  const app = document.getElementById("app");
+  app.innerHTML = "";
+  app.style.position = "relative";
+  app.style.minHeight = "100vh";
+  const lines = source.split(/\\n/).map((l) => l.trim()).filter(Boolean);
+  lines.forEach((line) => {
+    if (line.startsWith("#") || line.startsWith("/")) return;
+    if (/^page\\s+color\\s+/i.test(line) || /^page\\s+colour\\s+/i.test(line)) {
+      document.body.style.color = line.replace(/^page\\s+(color|colour)\\s+/i, "").trim();
+      return;
+    }
+    if (/^page\\s+(background|bg)\\s+/i.test(line)) {
+      document.body.style.background = line.replace(/^page\\s+(background|bg)\\s+/i, "").trim();
+      return;
+    }
+    const title = line.match(/^(title|page\\s+title)\\s+\"([^\"]+)\"/i);
+    if (title) { document.title = title[2]; return; }
+    const text = line.match(/^text\\s+\"([^\"]+)\"(.*)$/i);
+    if (text) {
+      const el = document.createElement("div");
+      el.textContent = text[1];
+      el.style.position = "absolute";
+      const rest = text[2] || "";
+      if (/bold/i.test(rest)) el.style.fontWeight = "700";
+      const size = rest.match(/size\\s+(\\d+)/i);
+      if (size) el.style.fontSize = size[1] + "px";
+      const color = rest.match(/color\\s+([^\\s]+)/i);
+      if (color) el.style.color = color[1];
+      const pos = rest.match(/at\\s+(-?\\d+(?:\\.\\d+)?)cm\\s+(-?\\d+(?:\\.\\d+)?)cm/i);
+      const cm = 37.8;
+      el.style.left = ((pos ? Number(pos[1]) : 2) * cm) + "px";
+      el.style.top = ((pos ? Number(pos[2]) : 2) * cm) + "px";
+      app.appendChild(el);
+      return;
+    }
+    const btn = line.match(/^button\\s+\"([^\"]+)\"(.*)$/i);
+    if (btn) {
+      const el = document.createElement("button");
+      el.textContent = btn[1];
+      el.style.position = "absolute";
+      const pos = (btn[2] || "").match(/at\\s+(-?\\d+(?:\\.\\d+)?)cm\\s+(-?\\d+(?:\\.\\d+)?)cm/i);
+      const cm = 37.8;
+      el.style.left = ((pos ? Number(pos[1]) : 2) * cm) + "px";
+      el.style.top = ((pos ? Number(pos[2]) : 4) * cm) + "px";
+      app.appendChild(el);
+      return;
+    }
+    const image = line.match(/^image\\s+\"([^\"]+)\"(.*)$/i);
+    if (image) {
+      const el = document.createElement("img");
+      el.src = image[1];
+      el.style.position = "absolute";
+      el.style.objectFit = "cover";
+      const rest = image[2] || "";
+      const size = rest.match(/size\\s+(\\d+(?:\\.\\d+)?)cm\\s+(\\d+(?:\\.\\d+)?)cm/i);
+      const pos = rest.match(/at\\s+(-?\\d+(?:\\.\\d+)?)cm\\s+(-?\\d+(?:\\.\\d+)?)cm/i);
+      const cm = 37.8;
+      el.style.width = ((size ? Number(size[1]) : 4) * cm) + "px";
+      el.style.height = ((size ? Number(size[2]) : 3) * cm) + "px";
+      el.style.left = ((pos ? Number(pos[1]) : 2) * cm) + "px";
+      el.style.top = ((pos ? Number(pos[2]) : 2) * cm) + "px";
+      app.appendChild(el);
+      return;
+    }
+  });
+}
+window.runPromptLang = runPromptLang;
+`;
+
+  const runtimeHtml = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PromptLang Runtime</title>
+  <style>body{margin:0;font-family:sans-serif;background:#f8fafc;color:#0f172a}#app{position:relative;min-height:100vh}button{padding:10px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#0ea5e9;color:#fff}</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="promptlang-runtime.js"></script>
+  <script src="source.plang.js"></script>
+  <script>runPromptLang(window.PROMPTLANG_SOURCE || "")</script>
+</body>
+</html>`;
+
+  const sourceJs = `window.PROMPTLANG_SOURCE = ${JSON.stringify(source)};\n`;
+  return { runtimeJs, runtimeHtml, sourceJs };
+}
+
+function transpileToTargets(source) {
+  const structure = parsePromptToStructure(source);
+  const bundle = buildHtmlBundle(structure);
+  const runtime = buildPromptRuntimeFiles(source);
+  const summary = `Title: ${structure.title}\nMode: ${structure.mode}\nTexts: ${structure.texts.length}\nButtons: ${structure.buttons.length}\nAPIs: ${structure.apis.length}`;
+  const apiJson = JSON.stringify(structure.apis, null, 2);
+
+  const tsApp = `export function renderApp(root: HTMLElement) {\n  root.innerHTML = \`${bundle.html.replaceAll("`", "\\`")}\`;\n}\n`;
+  const nextIndex = `export default function Home() {\n  return (\n    <main style={{padding:24,fontFamily:'sans-serif'}}>\n      <h1>${escapeForString(structure.title)}</h1>\n      <p>Generated from PromptLang</p>\n    </main>\n  );\n}\n`;
+  const nextPackage = `{
+  "name": "promptlang-next-export",
+  "private": true,
+  "scripts": {"dev": "next dev", "build": "next build", "start": "next start"},
+  "dependencies": {"next": "14.2.5", "react": "18.3.1", "react-dom": "18.3.1"}
+}\n`;
+
+  return {
+    "web/index.html": bundle.html,
+    "web/style.css": bundle.css,
+    "web/app.js": bundle.js,
+    "web/runtime/prompt-runtime.html": runtime.runtimeHtml,
+    "web/runtime/promptlang-runtime.js": runtime.runtimeJs,
+    "web/runtime/source.plang.js": runtime.sourceJs,
+    "typescript/app.ts": tsApp,
+    "typescript/tsconfig.json": `{"compilerOptions":{"target":"ES2020","module":"ESNext","strict":true}}\n`,
+    "nextjs/package.json": nextPackage,
+    "nextjs/pages/index.tsx": nextIndex,
+    "python/main.py": `# PromptLang transpiled output\nprint(${JSON.stringify(structure.title)})\nprint(${JSON.stringify(summary)})\n`,
+    "java/Main.java": `public class Main {\n  public static void main(String[] args) {\n    System.out.println("${escapeForString(structure.title)}");\n    System.out.println("${escapeForString(summary)}");\n  }\n}\n`,
+    "c/main.c": `#include <stdio.h>\nint main(void){\n  printf("${escapeForString(structure.title)}\\n");\n  printf("${escapeForString(summary)}\\n");\n  return 0;\n}\n`,
+    "cpp/main.cpp": `#include <iostream>\nint main(){\n  std::cout << "${escapeForString(structure.title)}" << std::endl;\n  std::cout << "${escapeForString(summary)}" << std::endl;\n  return 0;\n}\n`,
+    "csharp/Program.cs": `using System;\nclass Program {\n  static void Main() {\n    Console.WriteLine("${escapeForString(structure.title)}");\n    Console.WriteLine("${escapeForString(summary)}");\n  }\n}\n`,
+    "go/main.go": `package main\nimport \"fmt\"\nfunc main(){\n  fmt.Println(${JSON.stringify(structure.title)})\n  fmt.Println(${JSON.stringify(summary)})\n}\n`,
+    "php/index.php": `<?php\necho \"${escapeForString(structure.title)}<br>\";\necho nl2br(${JSON.stringify(summary)});\n`,
+    "ruby/main.rb": `puts ${JSON.stringify(structure.title)}\nputs ${JSON.stringify(summary)}\n`,
+    "backend/apis.json": apiJson,
+    "promptlang/source.plang": source,
+    "README.txt": `This archive was exported from PromptLang Studio.\n\n${summary}\n`
+  };
+}
+
+async function exportProjectZip() {
+  const source = codeEditor.value;
+  const files = transpileCache || transpileToTargets(source);
+  const zip = new JSZip();
+  Object.entries(files).forEach(([path, content]) => {
+    zip.file(path, content);
+  });
+  zip.file("assets/custom-assets.json", JSON.stringify(customAssets, null, 2));
+  const blob = await zip.generateAsync({ type: "blob" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `promptlang-export-${Date.now()}.zip`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function updateTranspileCache() {
+  try {
+    transpileCache = transpileToTargets(codeEditor.value);
+  } catch (error) {
+    transpileCache = null;
+  }
 }
 
 function applyPreviewSize() {
@@ -787,6 +1103,239 @@ function findAssetById(id) {
   return assetsCatalog.find((asset) => asset.id === id) || null;
 }
 
+function logOrchestrator(message) {
+  if (!orchestratorLog) {
+    return;
+  }
+  const item = document.createElement("div");
+  item.className = "orchestrator-item";
+  item.textContent = message;
+  orchestratorLog.appendChild(item);
+  orchestratorLog.scrollTop = orchestratorLog.scrollHeight;
+}
+
+function setOrchestratorStatus(message) {
+  if (orchestratorStatus) {
+    orchestratorStatus.textContent = message;
+  }
+}
+
+function inferAssetCategory(url) {
+  const u = url.toLowerCase();
+  if (u.endsWith(".svg") || u.includes("icon")) {
+    return "icon";
+  }
+  if (u.includes("illustration") || u.includes("art") || u.includes("hero")) {
+    return "illustration";
+  }
+  return "illustration";
+}
+
+function addInternetAssetFromUrl() {
+  const url = internetAssetUrl?.value.trim();
+  if (!url) {
+    return;
+  }
+  const category = inferAssetCategory(url);
+  const id = `internet-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const asset = {
+    id,
+    source: "real",
+    category,
+    name: `Internet ${category} ${assetsCatalog.length + 1}`,
+    preview: "linear-gradient(135deg,#dbeafe,#bfdbfe)",
+    imageUrl: url
+  };
+  customAssets.push(asset);
+  addAssetsIfMissing([asset]);
+  updateAssetSourceInfo();
+  assetPage = 1;
+  renderAssetGallery();
+  saveDraft();
+  internetAssetUrl.value = "";
+  pushAi("bot", "Internet asset added to your permanent asset library.");
+}
+
+function buildCustomSvg(prompt, i) {
+  const a = `hsl(${(i * 29) % 360} 90% 68%)`;
+  const b = `hsl(${(i * 11) % 360} 85% 52%)`;
+  const title = sanitizeHtml(prompt.slice(0, 18).toUpperCase() || "CUSTOM");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='${a}'/><stop offset='100%' stop-color='${b}'/></linearGradient></defs><rect width='640' height='360' rx='26' fill='url(#g)'/><circle cx='132' cy='124' r='64' fill='rgba(255,255,255,0.35)'/><rect x='234' y='88' width='280' height='32' rx='16' fill='rgba(255,255,255,0.84)'/><rect x='234' y='136' width='220' height='24' rx='12' fill='rgba(255,255,255,0.72)'/><rect x='96' y='218' width='448' height='86' rx='16' fill='rgba(255,255,255,0.22)'/><text x='320' y='270' text-anchor='middle' fill='white' font-family='Arial' font-size='28' font-weight='700'>${title}</text></svg>`;
+  return svgDataUri(svg);
+}
+
+async function generateCustomAssetFromPrompt() {
+  const prompt = customAssetPrompt?.value.trim();
+  if (!prompt) {
+    return;
+  }
+  const id = `custom-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const imageUrl = buildCustomSvg(prompt, assetsCatalog.length + 1);
+  const asset = {
+    id,
+    source: "real",
+    category: "illustration",
+    name: `Custom ${prompt.slice(0, 28)}`,
+    preview: "linear-gradient(135deg,#f0f9ff,#e0f2fe)",
+    imageUrl,
+    customPrompt: prompt
+  };
+  customAssets.push(asset);
+  addAssetsIfMissing([asset]);
+  updateAssetSourceInfo();
+  assetPage = 1;
+  renderAssetGallery();
+  saveDraft();
+  customAssetPrompt.value = "";
+  pushAi("bot", "Custom asset generated and saved permanently.");
+}
+
+function buildTaskListFromGoal(goal) {
+  const base = [
+    "Design homepage section system",
+    "Create educational hero and content blocks",
+    "Add backend APIs for users, courses, progress",
+    "Generate interactive dashboard widgets",
+    "Create mini 3D scene and game objects",
+    "Add animation and particles effects",
+    "Add forms, auth, and validation flow",
+    "Optimize visual hierarchy and responsive layout"
+  ];
+  const g = goal.toLowerCase();
+  if (g.includes("game")) {
+    base.push("Add player movement and enemy logic in 2D/3D modes");
+  }
+  if (g.includes("voice")) {
+    base.push("Add voice-focused UI and media components");
+  }
+  if (g.includes("backend") || g.includes("api")) {
+    base.push("Expand API surface and mock payload quality");
+  }
+  return base.map((task) => ({ id: orchestratorTaskCounter++, task }));
+}
+
+async function generateTaskSnippet(taskText, workerId, goal) {
+  const prompt = `Project goal: ${goal}\nTask: ${taskText}\nGenerate only PromptLang code with mode tags when needed. Include website + backend + game/animation when relevant.`;
+  try {
+    const context = codeEditor.value.slice(0, 7000);
+    const generated = orchestratorSwarmToggle?.checked
+      ? await callSwarmAi("generate", prompt, context)
+      : await askAi("generate", prompt);
+    if (generated && generated.trim()) {
+      rememberAiEvent(`worker-${workerId}`, `Completed task: ${taskText}`);
+      return generated.trim();
+    }
+  } catch (error) {
+    logOrchestrator(`Worker ${workerId}: AI fallback used for task '${taskText}'.`);
+    rememberAiEvent(`worker-${workerId}`, `Fallback for task: ${taskText}`);
+  }
+  return generateFromPrompt(`${goal} ${taskText}`);
+}
+
+function appendSnippetToEditor(snippet, taskText, workerId) {
+  const clean = snippet.replace(/```[a-z]*|```/gi, "").trim();
+  if (!clean) {
+    return;
+  }
+  const sep = codeEditor.value.endsWith("\n") || codeEditor.value.length === 0 ? "" : "\n";
+  codeEditor.value = `${codeEditor.value}${sep}\n# worker-${workerId}: ${taskText}\n${clean}\n`;
+  updateStats();
+  saveDraft();
+  runProgram();
+}
+
+function runAutoTestsForCycle(cycle) {
+  runProgram();
+  const errors = Array.from(errorList.querySelectorAll("li")).map((el) => el.textContent || "");
+  const hasProblems = errors.some((x) => !x.includes("No parser errors"));
+  if (hasProblems) {
+    logOrchestrator(`Cycle ${cycle}: tests found issues, applying debug guidance.`);
+    const debug = buildDebugAdvice();
+    if (debug && !debug.includes("No current errors")) {
+      const sep = codeEditor.value.endsWith("\n") || codeEditor.value.length === 0 ? "" : "\n";
+      codeEditor.value = `${codeEditor.value}${sep}\n# auto-debug notes\n# ${debug.replaceAll("\n", "\n# ")}\n`;
+      runProgram();
+    }
+  } else {
+    logOrchestrator(`Cycle ${cycle}: tests passed.`);
+  }
+}
+
+async function runOrchestrator() {
+  if (orchestratorRunning) {
+    return;
+  }
+  const goal = orchestratorGoal?.value.trim() || "Build a complete educational platform";
+  const workerCount = Math.max(1, Math.min(64, Number(orchestratorAgents?.value || 8)));
+  const iterations = Math.max(1, Math.min(10, Number(orchestratorIterations?.value || 2)));
+  orchestratorRunning = true;
+  setOrchestratorStatus("Running");
+  logOrchestrator(`Started orchestration with ${workerCount} workers for ${iterations} cycles.`);
+  rememberAiEvent("orchestrator", `Started goal: ${goal}`);
+
+  for (let cycle = 1; cycle <= iterations; cycle += 1) {
+    if (!orchestratorRunning) {
+      break;
+    }
+    if (orchestratorLoopToggle?.checked || cycle === 1) {
+      orchestratorQueue.push(...buildTaskListFromGoal(`${goal} cycle ${cycle}`));
+    }
+    logOrchestrator(`Cycle ${cycle}: queued ${orchestratorQueue.length} tasks.`);
+
+    const workers = [];
+    for (let w = 1; w <= workerCount; w += 1) {
+      workers.push((async () => {
+        while (orchestratorRunning && orchestratorQueue.length > 0) {
+          const current = orchestratorQueue.shift();
+          if (!current) {
+            break;
+          }
+          logOrchestrator(`Worker ${w}: ${current.task}`);
+          const snippet = await generateTaskSnippet(current.task, w, goal);
+          if (!orchestratorRunning) {
+            break;
+          }
+          appendSnippetToEditor(snippet, current.task, w);
+        }
+      })());
+    }
+
+    await Promise.all(workers);
+    if (!orchestratorRunning) {
+      break;
+    }
+
+    if (orchestratorAutoTestToggle?.checked) {
+      runAutoTestsForCycle(cycle);
+    }
+    logOrchestrator(`Cycle ${cycle}: complete.`);
+  }
+
+  orchestratorRunning = false;
+  setOrchestratorStatus("Idle");
+  logOrchestrator("Orchestration finished.");
+  rememberAiEvent("orchestrator", "Finished orchestration run");
+}
+
+function stopOrchestrator() {
+  orchestratorRunning = false;
+  orchestratorQueue = [];
+  setOrchestratorStatus("Stopped");
+  logOrchestrator("Orchestration stopped by user.");
+  rememberAiEvent("orchestrator", "Stopped by user");
+}
+
+function submitLiveChange() {
+  const change = liveChangeInput?.value.trim();
+  if (!change) {
+    return;
+  }
+  orchestratorQueue.push({ id: orchestratorTaskCounter++, task: `Live change: ${change}` });
+  logOrchestrator(`Queued live change: ${change}`);
+  rememberAiEvent("live-change", change);
+  liveChangeInput.value = "";
+}
+
 function rebindPreviewNodes() {
   Array.from(preview.querySelectorAll(".render-node")).forEach((node) => {
     makeNodeDraggable(node);
@@ -922,7 +1471,17 @@ function buildStudioSnapshot() {
     currentPage,
     trainingPairs,
     favoriteAssets: Array.from(favoriteAssets),
-    favoritesOnly: Boolean(favoritesOnlyToggle?.checked)
+    favoritesOnly: Boolean(favoritesOnlyToggle?.checked),
+    assetSource: assetSource?.value || "all",
+    loadedRealPacks,
+    customAssets,
+    orchestratorGoal: orchestratorGoal?.value || "",
+    orchestratorAgents: orchestratorAgents?.value || "8",
+    orchestratorIterations: orchestratorIterations?.value || "2",
+    orchestratorLoop: Boolean(orchestratorLoopToggle?.checked),
+    orchestratorAutoTest: Boolean(orchestratorAutoTestToggle?.checked),
+    orchestratorSwarm: Boolean(orchestratorSwarmToggle?.checked),
+    aiSharedMemory
   };
 }
 
@@ -987,6 +1546,50 @@ function applyStudioSnapshot(snapshot) {
   if (typeof snapshot.favoritesOnly === "boolean" && favoritesOnlyToggle) {
     favoritesOnlyToggle.checked = snapshot.favoritesOnly;
   }
+  if (typeof snapshot.assetSource === "string" && assetSource) {
+    assetSource.value = snapshot.assetSource;
+  }
+  if (snapshot.loadedRealPacks && typeof snapshot.loadedRealPacks === "object") {
+    loadedRealPacks = {
+      icon: Boolean(snapshot.loadedRealPacks.icon),
+      template: Boolean(snapshot.loadedRealPacks.template),
+      illustration: Boolean(snapshot.loadedRealPacks.illustration)
+    };
+    if (loadedRealPacks.icon) {
+      loadRealAssetPack("icon");
+    }
+    if (loadedRealPacks.template) {
+      loadRealAssetPack("template");
+    }
+    if (loadedRealPacks.illustration) {
+      loadRealAssetPack("illustration");
+    }
+  }
+  if (Array.isArray(snapshot.customAssets)) {
+    customAssets = snapshot.customAssets;
+    addAssetsIfMissing(customAssets);
+  }
+  if (typeof snapshot.orchestratorGoal === "string" && orchestratorGoal) {
+    orchestratorGoal.value = snapshot.orchestratorGoal;
+  }
+  if (typeof snapshot.orchestratorAgents === "string" && orchestratorAgents) {
+    orchestratorAgents.value = snapshot.orchestratorAgents;
+  }
+  if (typeof snapshot.orchestratorIterations === "string" && orchestratorIterations) {
+    orchestratorIterations.value = snapshot.orchestratorIterations;
+  }
+  if (typeof snapshot.orchestratorLoop === "boolean" && orchestratorLoopToggle) {
+    orchestratorLoopToggle.checked = snapshot.orchestratorLoop;
+  }
+  if (typeof snapshot.orchestratorAutoTest === "boolean" && orchestratorAutoTestToggle) {
+    orchestratorAutoTestToggle.checked = snapshot.orchestratorAutoTest;
+  }
+  if (typeof snapshot.orchestratorSwarm === "boolean" && orchestratorSwarmToggle) {
+    orchestratorSwarmToggle.checked = snapshot.orchestratorSwarm;
+  }
+  if (Array.isArray(snapshot.aiSharedMemory)) {
+    aiSharedMemory = snapshot.aiSharedMemory.slice(-AI_MEMORY_LIMIT);
+  }
   if (typeof snapshot.developMode === "boolean") {
     setDevelopMode(snapshot.developMode);
   }
@@ -994,6 +1597,7 @@ function applyStudioSnapshot(snapshot) {
   applyPreviewSize();
   renderPageOptions();
   runProgram();
+  updateAssetSourceInfo();
   renderAssetGallery();
   updateStats();
   saveDraft();
@@ -1007,6 +1611,115 @@ async function importStudioSnapshot(file) {
   const text = await file.text();
   const data = JSON.parse(text);
   applyStudioSnapshot(data);
+}
+
+function encodeShareState(payload) {
+  const text = JSON.stringify(payload);
+  return btoa(unescape(encodeURIComponent(text)));
+}
+
+function decodeShareState(token) {
+  const json = decodeURIComponent(escape(atob(token)));
+  return JSON.parse(json);
+}
+
+function buildPreviewShareLink() {
+  const payload = {
+    code: codeEditor.value,
+    mode: modeSelect.value,
+    previewSize: previewSize.value,
+    currentPage
+  };
+  const encoded = encodeShareState(payload);
+  const url = new URL(window.location.href);
+  url.searchParams.set("share", encoded);
+  url.searchParams.set("view", "preview");
+  return url.toString();
+}
+
+async function createSharePreviewLink() {
+  const link = buildPreviewShareLink();
+  try {
+    await navigator.clipboard.writeText(link);
+    pushAi("bot", "Preview-only share link copied to clipboard.");
+  } catch (error) {
+    window.prompt("Copy this preview-only link:", link);
+  }
+}
+
+function enablePreviewOnlyMode() {
+  document.body.classList.add("preview-only");
+  codeEditor.readOnly = true;
+  aiInput.disabled = true;
+  setDevelopMode(false);
+}
+
+function applyShareFromUrlIfAny() {
+  const params = new URLSearchParams(window.location.search);
+  const share = params.get("share");
+  const view = params.get("view");
+  if (!share) {
+    return;
+  }
+  try {
+    const data = decodeShareState(share);
+    if (typeof data.code === "string") {
+      codeEditor.value = data.code;
+    }
+    if (typeof data.mode === "string") {
+      modeSelect.value = data.mode;
+      modeBadge.textContent = data.mode;
+    }
+    if (typeof data.previewSize === "string") {
+      previewSize.value = data.previewSize;
+    }
+    if (typeof data.currentPage === "string") {
+      currentPage = data.currentPage;
+      renderPageOptions();
+    }
+    runProgram();
+    if (view === "preview") {
+      enablePreviewOnlyMode();
+    }
+  } catch (error) {
+    pushAi("bot", `Share link decode failed: ${error.message}`);
+  }
+}
+
+async function importFilesFromPicker() {
+  const files = Array.from(importFilesInput?.files || []);
+  if (files.length === 0) {
+    return;
+  }
+  let loadedCode = "";
+  for (const file of files) {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".plang")) {
+      loadedCode += `\n${await file.text()}\n`;
+      continue;
+    }
+    if (name.endsWith(".zip") && typeof JSZip !== "undefined") {
+      const z = await JSZip.loadAsync(await file.arrayBuffer());
+      const candidates = Object.values(z.files).filter((f) => !f.dir && /\.plang$|source\.plang$/i.test(f.name));
+      if (candidates.length > 0) {
+        loadedCode += `\n${await candidates[0].async("string")}\n`;
+      }
+      continue;
+    }
+    if (/\.(txt|md|html|css|js|py|java|c|cpp|json)$/i.test(name)) {
+      const txt = await file.text();
+      const prompt = `Convert this into PromptLang code preserving intent:\n\n${txt.slice(0, 12000)}`;
+      const generated = await askAi("generate", prompt);
+      loadedCode += `\n${generated || ""}\n`;
+    }
+  }
+
+  if (loadedCode.trim()) {
+    codeEditor.value = loadedCode.trim();
+    runProgram();
+    pushAi("bot", "Files imported and converted into PromptLang.");
+  }
+  importFilesInput.value = "";
 }
 
 function applyTemplate(name) {
@@ -1212,6 +1925,26 @@ function pushAi(role, message) {
   aiChat.scrollTop = aiChat.scrollHeight;
 }
 
+function rememberAiEvent(source, detail) {
+  const event = {
+    ts: new Date().toISOString(),
+    source,
+    detail: String(detail).slice(0, 700)
+  };
+  aiSharedMemory.push(event);
+  if (aiSharedMemory.length > AI_MEMORY_LIMIT) {
+    aiSharedMemory = aiSharedMemory.slice(-AI_MEMORY_LIMIT);
+  }
+  saveDraft();
+}
+
+function buildMemoryContext() {
+  if (aiSharedMemory.length === 0) {
+    return "No prior memory.";
+  }
+  return aiSharedMemory.slice(-20).map((m) => `[${m.source}] ${m.detail}`).join("\n");
+}
+
 function setEditorSample(mode = modeSelect.value) {
   codeEditor.value = SAMPLES[mode] || SAMPLES.website;
   updateStats();
@@ -1248,6 +1981,10 @@ function addError(line, message, errors) {
 }
 
 function clearPreview() {
+  if (activeGameControllerCleanup) {
+    activeGameControllerCleanup();
+    activeGameControllerCleanup = null;
+  }
   preview.innerHTML = "";
   preview.style.background = "white";
   preview.style.color = "#111";
@@ -1748,6 +2485,54 @@ function parseWebsiteFrontend(lines, errors, exts) {
       return;
     }
 
+    if (/^animate\s+shake\s+last/i.test(line)) {
+      if (!lastNode) {
+        addError(lineNo, "No last node available to animate.", errors);
+        return;
+      }
+      lastNode.classList.add("anim-shake");
+      const durationMatch = line.match(/duration\s+([\d.]+)s/i);
+      if (durationMatch) {
+        lastNode.style.animationDuration = `${durationMatch[1]}s`;
+      }
+      return;
+    }
+
+    if (/^animate\s+spin\s+last/i.test(line)) {
+      if (!lastNode) {
+        addError(lineNo, "No last node available to animate.", errors);
+        return;
+      }
+      lastNode.classList.add("anim-spin");
+      const durationMatch = line.match(/duration\s+([\d.]+)s/i);
+      if (durationMatch) {
+        lastNode.style.animationDuration = `${durationMatch[1]}s`;
+      }
+      return;
+    }
+
+    if (/^animate\s+float\s+last/i.test(line)) {
+      if (!lastNode) {
+        addError(lineNo, "No last node available to animate.", errors);
+        return;
+      }
+      lastNode.classList.add("anim-float");
+      const durationMatch = line.match(/duration\s+([\d.]+)s/i);
+      if (durationMatch) {
+        lastNode.style.animationDuration = `${durationMatch[1]}s`;
+      }
+      return;
+    }
+
+    if (/^animate\s+neon\s+last/i.test(line)) {
+      if (!lastNode) {
+        addError(lineNo, "No last node available to animate.", errors);
+        return;
+      }
+      lastNode.classList.add("anim-neon");
+      return;
+    }
+
     const natural = parseNaturalTextCommand(line);
     if (natural) {
       const node = document.createElement("div");
@@ -1817,28 +2602,32 @@ function shouldUseRealAi() {
   return realAiToggle.checked && aiProvider.value !== "local";
 }
 
-function getAiConfig() {
+function getAiConfig(overrideProvider = null) {
   ensureModelDefault();
+  const provider = overrideProvider || aiProvider.value;
   return {
-    provider: aiProvider.value,
-    model: aiModel.value.trim(),
+    provider,
+    model: aiModel.value.trim() || AI_DEFAULT_MODELS[provider] || "",
     apiKey: aiKey.value.trim()
   };
 }
 
-async function callRealAi(task, userInput, contextText) {
-  const cfg = getAiConfig();
+async function callRealAiWithConfig(cfg, task, userInput, contextText, memoryContext) {
   if (!cfg.apiKey) {
     throw new Error("Missing API key. Add your key in AI config.");
   }
 
-  const system = `You are an expert PromptLang assistant.\nTask: ${task}.\nIf task is generate, output only PromptLang code.\nPrefer simple commands for beginners.\nDo not wrap output in markdown.`;
-  const user = `User request: ${userInput}\n\nCurrent editor context:\n${contextText}`;
+  const system = `You are an expert PromptLang assistant.\nTask: ${task}.\nIf task is generate, output only PromptLang code.\nPrefer simple commands for beginners.\nDo not wrap output in markdown.\nUse this shared memory of prior actions and mistakes:\n${memoryContext}`;
+  const user = `User request: ${userInput}\n\nCurrent editor context:\n${contextText}\n\nWorker provider: ${cfg.provider}`;
 
-  if (cfg.provider === "openai" || cfg.provider === "groq") {
-    const url = cfg.provider === "openai"
-      ? "https://api.openai.com/v1/chat/completions"
-      : "https://api.groq.com/openai/v1/chat/completions";
+  if (["openai", "groq", "xai", "deepseek"].includes(cfg.provider)) {
+    const urlMap = {
+      openai: "https://api.openai.com/v1/chat/completions",
+      groq: "https://api.groq.com/openai/v1/chat/completions",
+      xai: "https://api.x.ai/v1/chat/completions",
+      deepseek: "https://api.deepseek.com/chat/completions"
+    };
+    const url = urlMap[cfg.provider];
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -1862,6 +2651,34 @@ async function callRealAi(task, userInput, contextText) {
 
     const data = await response.json();
     return data.choices?.[0]?.message?.content?.trim() || "";
+  }
+
+  if (cfg.provider === "claude") {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": cfg.apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model: cfg.model || AI_DEFAULT_MODELS.claude,
+        max_tokens: 1600,
+        temperature: 0.3,
+        system,
+        messages: [{ role: "user", content: user }]
+      })
+    });
+
+    if (!response.ok) {
+      const errTxt = await response.text();
+      throw new Error(`claude error: ${response.status} ${errTxt.slice(0, 240)}`);
+    }
+
+    const data = await response.json();
+    const parts = data.content || [];
+    const textPart = parts.find((p) => p.type === "text");
+    return textPart?.text?.trim() || "";
   }
 
   if (cfg.provider === "gemini") {
@@ -1897,6 +2714,39 @@ async function callRealAi(task, userInput, contextText) {
   throw new Error("Unsupported AI provider.");
 }
 
+async function callRealAi(task, userInput, contextText) {
+  const cfg = getAiConfig();
+  const memoryContext = buildMemoryContext();
+  return callRealAiWithConfig(cfg, task, userInput, contextText, memoryContext);
+}
+
+async function callSwarmAi(task, userInput, contextText) {
+  const memoryContext = buildMemoryContext();
+  const preferred = SWARM_PROVIDER_ORDER.filter((p) => p !== "local");
+  const topProviders = preferred.slice(0, 4);
+  const results = await Promise.all(topProviders.map(async (provider) => {
+    try {
+      const cfg = getAiConfig(provider);
+      const text = await callRealAiWithConfig(cfg, task, userInput, contextText, memoryContext);
+      return { provider, text };
+    } catch (error) {
+      return { provider, text: "", error: error.message };
+    }
+  }));
+
+  const successful = results.filter((r) => r.text && r.text.trim());
+  if (successful.length === 0) {
+    const failures = results.map((r) => `${r.provider}: ${r.error || "no output"}`).join(" | ");
+    throw new Error(`All swarm providers failed: ${failures}`);
+  }
+
+  const merged = successful
+    .map((r, idx) => `# ${r.provider} contribution ${idx + 1}\n${r.text}`)
+    .join("\n\n");
+  rememberAiEvent("swarm", `Merged ${successful.length} provider outputs for task ${task}`);
+  return merged;
+}
+
 async function askAi(task, userInput) {
   if (!shouldUseRealAi()) {
     if (task === "teach") {
@@ -1909,6 +2759,9 @@ async function askAi(task, userInput) {
   }
 
   const context = codeEditor.value.slice(0, 7000);
+  if (aiProvider.value === "swarm") {
+    return callSwarmAi(task, userInput, context);
+  }
   return callRealAi(task, userInput, context);
 }
 
@@ -2012,6 +2865,8 @@ function parse2D(lines, errors) {
   canvas.style.minHeight = "260px";
   canvas.style.background = "#111";
   preview.appendChild(canvas);
+  const entities = {};
+  let gravity = 0;
 
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
@@ -2037,7 +2892,74 @@ function parse2D(lines, errors) {
       node.style.height = "34px";
       node.style.background = color;
       node.style.borderRadius = shape.toLowerCase() === "circle" ? "50%" : "4px";
+      node.dataset.role = role.toLowerCase();
       canvas.appendChild(node);
+      entities[role.toLowerCase()] = node;
+      if (gravity > 0) {
+        node.style.transition = `top ${Math.max(0.25, 2 / gravity)}s ease-out`;
+        node.style.top = `${Math.min(220, Number(y) + gravity * 2)}px`;
+      }
+      return;
+    }
+
+    const moveMatch = line.match(/^(player|enemy)\s+move\s+(left|right|up|down)\s+speed\s+(\d+(?:\.\d+)?)$/i);
+    if (moveMatch) {
+      const [, role, direction, speedRaw] = moveMatch;
+      const node = entities[role.toLowerCase()];
+      if (!node) {
+        addError(lineNo, `${role} entity not found for move command.`, errors);
+        return;
+      }
+      const speed = Number(speedRaw);
+      const base = Math.max(0.2, 8 / Math.max(1, speed));
+      node.style.transition = `transform ${base}s linear`;
+      if (direction.toLowerCase() === "left") node.style.transform = "translateX(-120px)";
+      if (direction.toLowerCase() === "right") node.style.transform = "translateX(120px)";
+      if (direction.toLowerCase() === "up") node.style.transform = "translateY(-90px)";
+      if (direction.toLowerCase() === "down") node.style.transform = "translateY(90px)";
+      return;
+    }
+
+    const gravityMatch = line.match(/^physics\s+gravity\s+(\d+(?:\.\d+)?)$/i);
+    if (gravityMatch) {
+      gravity = Number(gravityMatch[1]);
+      return;
+    }
+
+    const glowMatch = line.match(/^fx\s+glow\s+(player|enemy)\s+color\s+([^\s]+)$/i);
+    if (glowMatch) {
+      const [, role, color] = glowMatch;
+      const node = entities[role.toLowerCase()];
+      if (!node) {
+        addError(lineNo, `${role} entity not found for glow command.`, errors);
+        return;
+      }
+      node.style.boxShadow = `0 0 16px ${color}, 0 0 32px ${color}`;
+      return;
+    }
+
+    const cameraMatch = line.match(/^camera\s+shake\s+intensity\s+(\d+)$/i);
+    if (cameraMatch) {
+      const intensity = Math.max(1, Number(cameraMatch[1]));
+      canvas.classList.add("scene-shake");
+      canvas.style.animationDuration = `${Math.max(0.15, 1 / intensity)}s`;
+      return;
+    }
+
+    if (/^vfx\s+explosion\s+at\s+(\d+)\s+(\d+)$/i.test(line)) {
+      const m = line.match(/^vfx\s+explosion\s+at\s+(\d+)\s+(\d+)$/i);
+      const x = Number(m?.[1] || 120);
+      const y = Number(m?.[2] || 120);
+      const fx = document.createElement("div");
+      fx.style.position = "absolute";
+      fx.style.left = `${x}px`;
+      fx.style.top = `${y}px`;
+      fx.style.width = "18px";
+      fx.style.height = "18px";
+      fx.style.borderRadius = "50%";
+      fx.style.background = "radial-gradient(circle,#fde047,#f97316,#ef4444)";
+      fx.classList.add("anim-pulse");
+      canvas.appendChild(fx);
       return;
     }
 
@@ -2067,6 +2989,7 @@ function parse3D(lines, errors) {
   scene.style.background = "radial-gradient(circle at 50% 35%, #1f2937, #0b1020)";
   scene.style.perspective = "500px";
   preview.appendChild(scene);
+  const objects = [];
 
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
@@ -2097,6 +3020,50 @@ function parse3D(lines, errors) {
         node.style.borderRadius = "50%";
       }
       scene.appendChild(node);
+      objects.push(node);
+      lastNode = node;
+      return;
+    }
+
+    const moveMatch = line.match(/^object\s+move\s+(left|right|up|down|forward|back)\s+speed\s+(\d+(?:\.\d+)?)$/i);
+    if (moveMatch) {
+      if (!lastNode) {
+        addError(lineNo, "No object available for move command.", errors);
+        return;
+      }
+      const [, dir, speedRaw] = moveMatch;
+      const speed = Number(speedRaw);
+      lastNode.style.transition = `transform ${Math.max(0.2, 7 / Math.max(1, speed))}s ease`;
+      if (dir === "left") lastNode.style.transform = "translateX(-90px) rotateX(22deg) rotateY(-28deg)";
+      if (dir === "right") lastNode.style.transform = "translateX(90px) rotateX(22deg) rotateY(-28deg)";
+      if (dir === "up") lastNode.style.transform = "translateY(-70px) rotateX(22deg) rotateY(-28deg)";
+      if (dir === "down") lastNode.style.transform = "translateY(70px) rotateX(22deg) rotateY(-28deg)";
+      if (dir === "forward") lastNode.style.transform = "translateZ(80px) rotateX(22deg) rotateY(-28deg)";
+      if (dir === "back") lastNode.style.transform = "translateZ(-80px) rotateX(22deg) rotateY(-28deg)";
+      return;
+    }
+
+    const cameraRotate = line.match(/^camera\s+rotate\s+speed\s+(\d+(?:\.\d+)?)$/i);
+    if (cameraRotate) {
+      const speed = Number(cameraRotate[1]);
+      scene.style.animation = `spin ${Math.max(3, 24 / Math.max(1, speed))}s linear infinite`;
+      return;
+    }
+
+    const bloom = line.match(/^post\s+bloom\s+intensity\s+(\d+(?:\.\d+)?)$/i);
+    if (bloom) {
+      const intensity = Number(bloom[1]);
+      scene.style.filter = `drop-shadow(0 0 ${Math.max(8, intensity * 8)}px rgba(56,189,248,0.45))`;
+      return;
+    }
+
+    const light = line.match(/^light\s+color\s+([^\s]+)\s+intensity\s+(\d+(?:\.\d+)?)$/i);
+    if (light) {
+      const [, color, intensityRaw] = light;
+      const intensity = Number(intensityRaw);
+      objects.forEach((obj) => {
+        obj.style.boxShadow = `0 0 ${Math.max(8, intensity * 8)}px ${color}`;
+      });
       return;
     }
 
@@ -2120,6 +3087,23 @@ function parse3D(lines, errors) {
 
 function parseAnimation(lines, errors) {
   parseWebsiteFrontend(lines, errors, getEnabledExtensions());
+  lines.forEach((raw) => {
+    const line = applyVariables(raw.trim());
+    if (/^timeline\s+cinematic$/i.test(line)) {
+      preview.style.filter = "saturate(1.15) contrast(1.08)";
+    }
+    if (/^camera\s+shake\s+intensity\s+(\d+)$/i.test(line)) {
+      const m = line.match(/^camera\s+shake\s+intensity\s+(\d+)$/i);
+      const intensity = Math.max(1, Number(m?.[1] || 4));
+      preview.classList.add("scene-shake");
+      preview.style.animationDuration = `${Math.max(0.12, 1 / intensity)}s`;
+    }
+    if (/^fx\s+bloom\s+intensity\s+(\d+(?:\.\d+)?)$/i.test(line)) {
+      const m = line.match(/^fx\s+bloom\s+intensity\s+(\d+(?:\.\d+)?)$/i);
+      const intensity = Number(m?.[1] || 2);
+      preview.style.filter = `drop-shadow(0 0 ${Math.max(8, intensity * 8)}px rgba(125,211,252,0.7))`;
+    }
+  });
   if (!lastNode) {
     addError(1, "Add a node first with text/button/image before animate command.", errors);
   }
@@ -2161,6 +3145,7 @@ function runProgram() {
 
   renderErrors(errors);
   updateStats();
+  updateTranspileCache();
   saveDraft();
 }
 
@@ -2250,7 +3235,33 @@ formatBtn.addEventListener("click", () => {
   saveDraft();
   maybeAutoRun();
 });
-downloadBtn.addEventListener("click", downloadProgram);
+downloadBtn.addEventListener("click", () => {
+  exportProjectZip().catch((error) => {
+    pushAi("bot", `Download export failed: ${error.message}`);
+  });
+});
+if (exportZipBtn) {
+  exportZipBtn.addEventListener("click", () => {
+    exportProjectZip().catch((error) => {
+      pushAi("bot", `ZIP export failed: ${error.message}`);
+    });
+  });
+}
+if (importFilesBtn && importFilesInput) {
+  importFilesBtn.addEventListener("click", () => importFilesInput.click());
+  importFilesInput.addEventListener("change", () => {
+    importFilesFromPicker().catch((error) => {
+      pushAi("bot", `Import failed: ${error.message}`);
+    });
+  });
+}
+if (sharePreviewBtn) {
+  sharePreviewBtn.addEventListener("click", () => {
+    createSharePreviewLink().catch((error) => {
+      pushAi("bot", `Share link failed: ${error.message}`);
+    });
+  });
+}
 developPlusBtn.addEventListener("click", () => {
   setDevelopMode(!developMode);
 });
@@ -2416,10 +3427,55 @@ if (assetCategory) {
     renderAssetGallery();
   });
 }
+if (assetSource) {
+  assetSource.addEventListener("change", () => {
+    assetPage = 1;
+    saveDraft();
+    renderAssetGallery();
+  });
+}
 if (assetSearch) {
   assetSearch.addEventListener("input", () => {
     assetPage = 1;
     renderAssetGallery();
+  });
+}
+if (loadIconsPackBtn) {
+  loadIconsPackBtn.addEventListener("click", () => {
+    const added = loadRealAssetPack("icon");
+    pushAi("bot", `Loaded icon pack. Added ${added} assets.`);
+    renderAssetGallery();
+  });
+}
+if (loadTemplatePackBtn) {
+  loadTemplatePackBtn.addEventListener("click", () => {
+    const added = loadRealAssetPack("template");
+    pushAi("bot", `Loaded template pack. Added ${added} assets.`);
+    renderAssetGallery();
+  });
+}
+if (loadIllustrationPackBtn) {
+  loadIllustrationPackBtn.addEventListener("click", () => {
+    const added = loadRealAssetPack("illustration");
+    pushAi("bot", `Loaded illustration pack. Added ${added} assets.`);
+    renderAssetGallery();
+  });
+}
+if (loadAllPacksBtn) {
+  loadAllPacksBtn.addEventListener("click", () => {
+    const added = loadRealAssetPack("all");
+    pushAi("bot", `Loaded all real packs. Added ${added} assets.`);
+    renderAssetGallery();
+  });
+}
+if (addInternetAssetBtn) {
+  addInternetAssetBtn.addEventListener("click", addInternetAssetFromUrl);
+}
+if (generateCustomAssetBtn) {
+  generateCustomAssetBtn.addEventListener("click", () => {
+    generateCustomAssetFromPrompt().catch((error) => {
+      pushAi("bot", `Custom asset generation failed: ${error.message}`);
+    });
   });
 }
 if (randomThemeBtn) {
@@ -2464,54 +3520,112 @@ if (importSnapshotBtn && importSnapshotInput) {
     }
   });
 }
+if (startOrchestratorBtn) {
+  startOrchestratorBtn.addEventListener("click", () => {
+    runOrchestrator().catch((error) => {
+      logOrchestrator(`Orchestrator error: ${error.message}`);
+      setOrchestratorStatus("Error");
+      orchestratorRunning = false;
+    });
+  });
+}
+if (stopOrchestratorBtn) {
+  stopOrchestratorBtn.addEventListener("click", stopOrchestrator);
+}
+if (submitLiveChangeBtn) {
+  submitLiveChangeBtn.addEventListener("click", submitLiveChange);
+}
+
+preview.addEventListener("dragover", (event) => {
+  if (!developMode) {
+    return;
+  }
+  event.preventDefault();
+  preview.classList.add("drop-ready");
+});
+
+preview.addEventListener("dragleave", () => {
+  preview.classList.remove("drop-ready");
+});
+
+preview.addEventListener("drop", (event) => {
+  if (!developMode) {
+    return;
+  }
+  event.preventDefault();
+  preview.classList.remove("drop-ready");
+  const id = event.dataTransfer?.getData("text/asset-id") || event.dataTransfer?.getData("text/plain");
+  if (!id) {
+    return;
+  }
+  const asset = findAssetById(id);
+  if (!asset) {
+    return;
+  }
+  const rect = preview.getBoundingClientRect();
+  placeCursor = {
+    x: (event.clientX - rect.left) / CM,
+    y: (event.clientY - rect.top) / CM
+  };
+  applyAsset(asset);
+});
 
 askAiBtn.addEventListener("click", () => {
   const question = aiInput.value.trim();
   pushAi("user", question || "Teach me PromptLang");
+  rememberAiEvent("user", question || "Teach me PromptLang");
   pushAi("system", "Thinking...");
   askAi("teach", question || "Teach me PromptLang")
     .then((answer) => {
       aiChat.lastElementChild?.remove();
       pushAi("bot", answer || "No response from AI.");
+      rememberAiEvent("assistant", answer || "No response from AI.");
     })
     .catch((error) => {
       aiChat.lastElementChild?.remove();
       pushAi("bot", `AI error: ${error.message}. Falling back to local helper.`);
       pushAi("bot", teachResponse(question));
+      rememberAiEvent("assistant", `Teach fallback used after error: ${error.message}`);
     });
 });
 
 generateAiBtn.addEventListener("click", () => {
   const prompt = aiInput.value.trim();
   pushAi("user", prompt || "Generate starter code");
+  rememberAiEvent("user", prompt || "Generate starter code");
   pushAi("system", "Generating code...");
   askAi("generate", prompt || "Create a starter website")
     .then((generated) => {
       aiChat.lastElementChild?.remove();
       codeEditor.value = generated || generateFromPrompt(prompt);
       pushAi("bot", "Generated code inserted into editor. You can edit manually anytime.");
+      rememberAiEvent("assistant", "Generated code from AI.");
       runProgram();
     })
     .catch((error) => {
       aiChat.lastElementChild?.remove();
       pushAi("bot", `AI error: ${error.message}. Using local generator.`);
       codeEditor.value = generateFromPrompt(prompt);
+      rememberAiEvent("assistant", `Generation fallback used after error: ${error.message}`);
       runProgram();
     });
 });
 
 debugAiBtn.addEventListener("click", () => {
   pushAi("user", "Debug my current errors");
+  rememberAiEvent("user", "Debug my current errors");
   pushAi("system", "Analyzing errors...");
   askAi("debug", "Find issues in this PromptLang code and suggest fixes")
     .then((answer) => {
       aiChat.lastElementChild?.remove();
       pushAi("bot", answer || buildDebugAdvice());
+      rememberAiEvent("assistant", answer || "Returned local debug advice.");
     })
     .catch((error) => {
       aiChat.lastElementChild?.remove();
       pushAi("bot", `AI error: ${error.message}. Using local debugger.`);
       pushAi("bot", buildDebugAdvice());
+      rememberAiEvent("assistant", `Debug fallback after error: ${error.message}`);
     });
 });
 
@@ -2567,6 +3681,7 @@ aiInput.addEventListener("keydown", (event) => {
 
 codeEditor.addEventListener("input", () => {
   updateStats();
+  updateTranspileCache();
   saveDraft();
   maybeAutoRun();
 });
@@ -2586,7 +3701,23 @@ renderToolLibraryList();
 setDevelopMode(developMode);
 palettePresets = makePalettePresets();
 assetsCatalog = buildAssetsCatalog();
+if (customAssets.length > 0) {
+  addAssetsIfMissing(customAssets);
+}
+if (loadedRealPacks.icon) {
+  loadRealAssetPack("icon");
+}
+if (loadedRealPacks.template) {
+  loadRealAssetPack("template");
+}
+if (loadedRealPacks.illustration) {
+  loadRealAssetPack("illustration");
+}
+updateAssetSourceInfo();
 renderPalettePresets();
 renderAssetGallery();
 pushHistoryState();
 pushAi("bot", HELP.intro);
+setOrchestratorStatus("Idle");
+applyShareFromUrlIfAny();
+updateTranspileCache();

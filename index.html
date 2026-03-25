@@ -35,6 +35,10 @@
         <button id="developPlusBtn" class="btn">Develop+</button>
         <button id="formatBtn" class="btn">Format</button>
         <button id="downloadBtn" class="btn">Download</button>
+        <button id="exportZipBtn" class="btn">Export ZIP</button>
+        <button id="importFilesBtn" class="btn">Import Files</button>
+        <button id="sharePreviewBtn" class="btn">Share Preview</button>
+        <input id="importFilesInput" type="file" accept=".zip,.plang,.txt,.md,.json,.html,.css,.js,.py,.java,.c,.cpp" multiple hidden />
         <button id="runBtn" class="btn primary">Run</button>
       </div>
     </header>
@@ -72,9 +76,13 @@
             <option value="openai">OpenAI</option>
             <option value="gemini">Google Gemini</option>
             <option value="groq">Groq</option>
+            <option value="xai">xAI (Grok API)</option>
+            <option value="claude">Anthropic Claude</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="swarm">AI Swarm (All Providers)</option>
           </select>
           <label for="aiModel">Model</label>
-          <input id="aiModel" type="text" placeholder="gpt-4.1-mini / gemini-2.0-flash / llama-3.3-70b-versatile" />
+          <input id="aiModel" type="text" placeholder="gpt-4.1-mini / gemini-2.0-flash / llama-3.3-70b-versatile / claude-3-5-sonnet-latest" />
           <label for="aiKey">API Key</label>
           <input id="aiKey" type="password" placeholder="Paste API key (stored in browser)" />
           <label class="inline-check" for="realAiToggle"><input id="realAiToggle" type="checkbox" /> Use Real AI</label>
@@ -282,6 +290,14 @@
               <button id="loadAllPacksBtn" class="btn">Load All Packs</button>
             </div>
             <div class="row2">
+              <input id="internetAssetUrl" type="text" placeholder="https://example.com/asset.png or .svg" />
+              <button id="addInternetAssetBtn" class="btn">Add Internet Asset</button>
+            </div>
+            <div class="row2">
+              <input id="customAssetPrompt" type="text" placeholder="Generate custom asset: school mascot in flat style" />
+              <button id="generateCustomAssetBtn" class="btn">Generate Asset</button>
+            </div>
+            <div class="row2">
               <button id="randomThemeBtn" class="btn">Random Theme</button>
               <button id="addPalettePageBtn" class="btn">Colorful Page</button>
             </div>
@@ -298,6 +314,35 @@
             <div id="colorfulPresets" class="preset-grid"></div>
             <div id="assetGallery" class="asset-gallery"></div>
             <small>Click any asset to add/apply instantly. Use star to favorite, then filter by favorites.</small>
+          </div>
+
+          <div class="tool-block">
+            <h3>AI Orchestrator (Parallel Work)</h3>
+            <textarea id="orchestratorGoal" rows="3" placeholder="Example: Build an educational website with student dashboard, backend APIs, animation, and mini 3D lab game."></textarea>
+            <div class="row2">
+              <input id="orchestratorAgents" type="number" min="1" max="64" value="8" />
+              <input id="orchestratorIterations" type="number" min="1" max="10" value="2" />
+            </div>
+            <div class="row2">
+              <label class="inline-check" for="orchestratorLoopToggle"><input id="orchestratorLoopToggle" type="checkbox" checked /> Auto improve loop</label>
+              <label class="inline-check" for="orchestratorAutoTestToggle"><input id="orchestratorAutoTestToggle" type="checkbox" checked /> Auto test each cycle</label>
+            </div>
+            <label class="inline-check" for="orchestratorSwarmToggle"><input id="orchestratorSwarmToggle" type="checkbox" checked /> Multi-provider swarm routing</label>
+            <div class="row2">
+              <label class="inline-check" for="cloudGpuToggle"><input id="cloudGpuToggle" type="checkbox" /> Cloud GPU offload</label>
+              <input id="cloudGpuEndpoint" type="text" placeholder="https://your-cloud-worker/run" />
+            </div>
+            <input id="cloudGpuToken" type="password" placeholder="Cloud token (optional)" />
+            <div class="row2">
+              <button id="startOrchestratorBtn" class="btn">Start Real Build</button>
+              <button id="stopOrchestratorBtn" class="btn">Stop</button>
+            </div>
+            <div class="row2">
+              <input id="liveChangeInput" type="text" placeholder="Mid-work change: add teacher login + leaderboard" />
+              <button id="submitLiveChangeBtn" class="btn">Apply Change</button>
+            </div>
+            <small id="orchestratorStatus">Idle</small>
+            <div id="orchestratorLog" class="orchestrator-log" aria-live="polite"></div>
           </div>
 
           <div class="tool-block">

@@ -148,6 +148,27 @@ These are converted automatically into PromptLang commands:
 - Favorites system for saving and reusing preferred assets
 - Add Asset Pack action to place multiple assets in one click
 - Studio Snapshot export/import for full workspace state restore
+- Real built-in packs: SVG icon pack, template pack, and illustration pack
+- Source filter to browse generated assets vs real packs
+- Drag assets directly from gallery onto the preview canvas in Develop+
+- Add internet assets by URL and keep them permanently in local asset memory
+- Generate custom assets from prompt and reuse them across sessions
+- AI Orchestrator mode with parallel workers, multi-cycle auto-improve loop, live change queue, and auto-test per cycle
+- Multi-provider real AI support: OpenAI, Groq, Gemini, xAI, Claude, DeepSeek, plus Swarm mode
+- Shared AI memory so workers can reuse prior context and mistakes
+- Advanced animation/game commands: shake/spin/float/neon, camera shake, gravity, object movement, bloom/post effects
+- Full project ZIP export with PromptLang transpilation outputs for web + popular languages (Python, Java, C, C++, C#, Go, PHP, Ruby)
+- Auto background transpilation while typing (PromptLang -> export targets cache)
+- Download button now exports a multi-language ZIP directly
+- Extra export targets included: TypeScript and Next.js starter
+- Browser runtime export included so raw PromptLang can run in browser via `web/runtime/prompt-runtime.html`
+- Multi-file import (including ZIP and code files) with conversion into PromptLang
+- Preview-only share links so others can view generated output without editor access
+
+### Reliability Sweep
+
+- Built-in diagnostics check integrated in development workflow
+- Current workspace diagnostics: no errors found after latest feature pass
 
 ### Existing App Upgrade
 

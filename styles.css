@@ -467,6 +467,30 @@ textarea {
   gap: 0.3rem;
 }
 
+.orchestrator-log {
+  max-height: 180px;
+  overflow: auto;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.45rem;
+  display: grid;
+  gap: 0.28rem;
+  font-size: 0.69rem;
+}
+
+.orchestrator-item {
+  border-left: 3px solid #0ea5e9;
+  background: #f0f9ff;
+  border-radius: 6px;
+  padding: 0.25rem 0.35rem;
+}
+
+#orchestratorStatus {
+  font-size: 0.74rem;
+  opacity: 0.85;
+}
+
 .asset-gallery {
   max-height: 260px;
   overflow: auto;
@@ -637,9 +661,60 @@ pre {
   animation: pulse 1.1s ease-in-out infinite;
 }
 
+.anim-shake {
+  animation: shake 0.7s ease-in-out infinite;
+}
+
+.anim-spin {
+  animation: spin 1.8s linear infinite;
+}
+
+.anim-float {
+  animation: floaty 2.6s ease-in-out infinite;
+}
+
+.anim-neon {
+  animation: neon 1.4s ease-in-out infinite;
+}
+
+.scene-shake {
+  animation: cameraShake 0.45s linear infinite;
+}
+
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes neon {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(34,211,238,0.2)); }
+  50% { filter: drop-shadow(0 0 12px rgba(34,211,238,0.85)); }
+}
+
+@keyframes cameraShake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(1px, -1px); }
+  50% { transform: translate(-1px, 1px); }
+  75% { transform: translate(1px, 1px); }
+  100% { transform: translate(0, 0); }
 }
 
 @media (max-width: 1100px) {
@@ -670,4 +745,35 @@ pre {
     grid-row: auto;
     min-height: 300px;
   }
+}
+
+body.preview-only .editor-panel,
+body.preview-only .ai-panel,
+body.preview-only .error-panel,
+body.preview-only .extension-panel,
+body.preview-only .docs-panel,
+body.preview-only #runBtn,
+body.preview-only #downloadBtn,
+body.preview-only #formatBtn,
+body.preview-only #developPlusBtn,
+body.preview-only #exportZipBtn,
+body.preview-only #importFilesBtn,
+body.preview-only #sharePreviewBtn,
+body.preview-only #insertModeBtn,
+body.preview-only #insertSampleBtn,
+body.preview-only #autoRunToggle,
+body.preview-only label[for="modeSelect"],
+body.preview-only #modeSelect {
+  display: none !important;
+}
+
+body.preview-only .content-grid {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+body.preview-only .preview-panel {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: calc(100vh - 130px);
 }
